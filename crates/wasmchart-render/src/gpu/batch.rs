@@ -5,17 +5,23 @@
 //!   Point with radius <= 0, a stroke whose width is not a positive finite number) are dropped
 //!   before grouping.
 //! - Each maximal run of consecutive marks that use the same pipeline is one draw call, so draw
-//!   order is preserved. Path and Line share the segment pipeline.
+//!   order is preserved. Path and Line share the segment pipeline; a run of them is drawn as all
+//!   its segments, then all its joins and round caps (see [`super::stroke`]), so it costs two
+//!   draws, plus one per extra 64 distinct dash patterns.
 //! - Instance data of one pipeline lives in one or more *chunks*, each holding whole instances
 //!   and at most `max_buffer_size` bytes. A run that crosses a chunk boundary becomes extra
 //!   draws, one per chunk it touches.
 
-use wasmchart_core::scene::{Color, Mark, Scene, flatten, snap_line};
+use wasmchart_core::scene::{Color, Mark, Pt, Scene, Stroke, flatten, snap_line};
+
+use super::stroke::{DashId, DashTable, JoinInstance, stroke_polyline};
 
 /// Bytes of one [`RectInstance`].
 pub const RECT_STRIDE: usize = 20;
 /// Bytes of one [`SegmentInstance`].
-pub const SEGMENT_STRIDE: usize = 24;
+pub const SEGMENT_STRIDE: usize = 36;
+/// Bytes of one [`JoinInstance`].
+pub const JOIN_STRIDE: usize = 44;
 /// Bytes of one [`PointInstance`].
 pub const POINT_STRIDE: usize = 24;
 
@@ -28,11 +34,13 @@ pub enum Kind {
     Segment,
     /// Circles.
     Point,
+    /// Joins and round caps of stroked paths.
+    Join,
 }
 
 impl Kind {
     /// Every kind, in the order the buffers are indexed.
-    pub const ALL: [Kind; 3] = [Kind::Rect, Kind::Segment, Kind::Point];
+    pub const ALL: [Kind; 4] = [Kind::Rect, Kind::Segment, Kind::Point, Kind::Join];
 
     /// Bytes per instance.
     pub const fn stride(self) -> usize {
@@ -40,6 +48,15 @@ impl Kind {
             Kind::Rect => RECT_STRIDE,
             Kind::Segment => SEGMENT_STRIDE,
             Kind::Point => POINT_STRIDE,
+            Kind::Join => JOIN_STRIDE,
+        }
+    }
+
+    /// Vertices drawn per instance (`Join` is a triangle list, the others a 4-vertex strip).
+    pub const fn vertices(self) -> u32 {
+        match self {
+            Kind::Join => super::stroke::JOIN_VERTICES,
+            _ => 4,
         }
     }
 
@@ -49,6 +66,7 @@ impl Kind {
             Kind::Rect => 0,
             Kind::Segment => 1,
             Kind::Point => 2,
+            Kind::Join => 3,
         }
     }
 }
@@ -73,7 +91,8 @@ pub struct RectInstance {
     pub color: u32,
 }
 
-/// One butt-capped segment, 24 bytes: `ax, ay, bx, by, width` (CSS px) and RGBA8.
+/// One segment, 36 bytes: `ax, ay, bx, by, width` (CSS px), RGBA8, `dist_start` (CSS px along
+/// its path), `flags` and the dash table index (`u32::MAX` is solid).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SegmentInstance {
     /// Start x.
@@ -88,7 +107,19 @@ pub struct SegmentInstance {
     pub width: f32,
     /// Packed straight RGBA8.
     pub color: u32,
+    /// Cumulative length along the path up to `a`, in CSS px.
+    pub dist_start: f32,
+    /// [`FLAG_EXTEND_START`] and [`FLAG_EXTEND_END`]: the quad reaches `width / 2` past that end
+    /// (square caps).
+    pub flags: u32,
+    /// Index into the dash table of the draw's batch; [`super::stroke::DASH_SOLID`] is solid.
+    pub dash: u32,
 }
+
+/// Extend the quad past `a` by half the width.
+pub const FLAG_EXTEND_START: u32 = 1;
+/// Extend the quad past `b` by half the width.
+pub const FLAG_EXTEND_END: u32 = 2;
 
 /// One circle, 24 bytes: `x, y, radius, stroke_width` (CSS px) and fill and stroke RGBA8.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -126,12 +157,15 @@ impl RectInstance {
 }
 
 impl SegmentInstance {
-    /// Appends the 24 little-endian bytes.
+    /// Appends the 36 little-endian bytes.
     pub fn write(&self, out: &mut Vec<u8>) {
         for v in [self.ax, self.ay, self.bx, self.by, self.width] {
             put_f32(out, v);
         }
         put_u32(out, self.color);
+        put_f32(out, self.dist_start);
+        put_u32(out, self.flags);
+        put_u32(out, self.dash);
     }
 }
 
@@ -157,15 +191,19 @@ pub struct Draw {
     pub first: u32,
     /// Number of instances.
     pub count: u32,
+    /// Which 64-pattern dash table the draw reads; `None` when none of its instances is dashed.
+    pub dash_batch: Option<u32>,
 }
 
 /// The packed instance data of a scene and the draws, in draw order.
 #[derive(Debug, Default)]
 pub struct Batches {
     /// Per kind (see [`Kind::index`]): chunks of packed instances.
-    pub chunks: [Vec<Vec<u8>>; 3],
+    pub chunks: [Vec<Vec<u8>>; 4],
     /// Draw list in draw order.
     pub draws: Vec<Draw>,
+    /// Every distinct dash pattern of the frame; batch `n` is entries `64 * n..64 * (n + 1)`.
+    pub dashes: DashTable,
 }
 
 impl Batches {
@@ -177,7 +215,10 @@ impl Batches {
 
 struct Builder {
     out: Batches,
-    max_instances: [usize; 3],
+    max_instances: [usize; 4],
+    /// Segments, then joins, of the run of Path and Line marks being collected.
+    segments: Vec<(Option<u32>, SegmentInstance)>,
+    joins: Vec<(Option<u32>, JoinInstance)>,
 }
 
 impl Builder {
@@ -189,13 +230,49 @@ impl Builder {
         };
         Builder {
             out: Batches::default(),
-            max_instances: [cap(RECT_STRIDE), cap(SEGMENT_STRIDE), cap(POINT_STRIDE)],
+            max_instances: [
+                cap(RECT_STRIDE),
+                cap(SEGMENT_STRIDE),
+                cap(POINT_STRIDE),
+                cap(JOIN_STRIDE),
+            ],
+            segments: Vec::new(),
+            joins: Vec::new(),
         }
+    }
+
+    /// Ends the current run of stroked marks: its segments, then its joins.
+    fn flush_strokes(&mut self) {
+        let segments = std::mem::take(&mut self.segments);
+        for (batch, inst) in &segments {
+            self.push(Kind::Segment, *batch, |o| inst.write(o));
+        }
+        let joins = std::mem::take(&mut self.joins);
+        for (batch, inst) in &joins {
+            self.push(Kind::Join, *batch, |o| inst.write(o));
+        }
+        // Keep the allocations for the next run.
+        (self.segments, self.joins) = (segments, joins);
+        self.segments.clear();
+        self.joins.clear();
+    }
+
+    /// Collects the segments and joins of one stroked polyline.
+    fn stroke(&mut self, pts: &[Pt], stroke: &Stroke) {
+        let DashId { index, batch } = self.out.dashes.id(stroke.dash.as_ref());
+        stroke_polyline(
+            pts,
+            stroke,
+            index,
+            batch,
+            &mut self.segments,
+            &mut self.joins,
+        );
     }
 
     /// Appends one instance of `kind` through `write`, extending the current draw when it is the
     /// same kind in the same chunk, else starting a new one.
-    fn push(&mut self, kind: Kind, write: impl FnOnce(&mut Vec<u8>)) {
+    fn push(&mut self, kind: Kind, batch: Option<u32>, write: impl FnOnce(&mut Vec<u8>)) {
         let k = kind.index();
         let stride = kind.stride();
         let chunks = &mut self.out.chunks[k];
@@ -210,12 +287,20 @@ impl Builder {
         let index = (buf.len() / stride) as u32;
         write(buf);
         match self.out.draws.last_mut() {
-            Some(d) if d.kind == kind && d.chunk == chunk => d.count += 1,
+            Some(d)
+                if d.kind == kind
+                    && d.chunk == chunk
+                    && (batch.is_none() || d.dash_batch.is_none() || d.dash_batch == batch) =>
+            {
+                d.count += 1;
+                d.dash_batch = d.dash_batch.or(batch);
+            }
             _ => self.out.draws.push(Draw {
                 kind,
                 chunk,
                 first: index,
                 count: 1,
+                dash_batch: batch,
             }),
         }
     }
@@ -235,6 +320,7 @@ pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
         }
         match mark {
             Mark::Rect { rect, fill, .. } => {
+                b.flush_strokes();
                 let (x0, y0, x1, y1) = rect.bounds();
                 let inst = RectInstance {
                     x: x0,
@@ -243,7 +329,7 @@ pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
                     h: y1 - y0,
                     color: pack_color(fill.color),
                 };
-                b.push(Kind::Rect, |o| inst.write(o));
+                b.push(Kind::Rect, None, |o| inst.write(o));
             }
             Mark::Path {
                 pts, curve, stroke, ..
@@ -251,19 +337,7 @@ pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
                 if pts.len() < 2 || !stroke_ok(stroke.width) {
                     continue;
                 }
-                let color = pack_color(stroke.color);
-                let pts = flatten(pts, *curve);
-                for w in pts.windows(2) {
-                    let inst = SegmentInstance {
-                        ax: w[0].x,
-                        ay: w[0].y,
-                        bx: w[1].x,
-                        by: w[1].y,
-                        width: stroke.width,
-                        color,
-                    };
-                    b.push(Kind::Segment, |o| inst.write(o));
-                }
+                b.stroke(&flatten(pts, *curve), stroke);
             }
             Mark::Line { a, b: end, stroke } => {
                 if !stroke_ok(stroke.width) {
@@ -274,15 +348,11 @@ pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
                 } else {
                     (*a, *end, stroke.width)
                 };
-                let inst = SegmentInstance {
-                    ax: a.x,
-                    ay: a.y,
-                    bx: end.x,
-                    by: end.y,
+                let snapped = Stroke {
                     width,
-                    color: pack_color(stroke.color),
+                    ..stroke.clone()
                 };
-                b.push(Kind::Segment, |o| inst.write(o));
+                b.stroke(&[a, end], &snapped);
             }
             Mark::Point {
                 at, radius, style, ..
@@ -290,6 +360,7 @@ pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
                 if *radius <= 0.0 {
                     continue;
                 }
+                b.flush_strokes();
                 let fill = pack_color(style.fill);
                 let (stroke_width, stroke) = match &style.stroke {
                     Some(s) if stroke_ok(s.width) => (s.width, pack_color(s.color)),
@@ -303,11 +374,12 @@ pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
                     fill,
                     stroke,
                 };
-                b.push(Kind::Point, |o| inst.write(o));
+                b.push(Kind::Point, None, |o| inst.write(o));
             }
             Mark::Text { .. } => {}
         }
     }
+    b.flush_strokes();
     b.out
 }
 
@@ -316,7 +388,8 @@ mod tests {
     use super::*;
     use wasmchart_core::scene::Anchor;
     use wasmchart_core::scene::{
-        Cap, Curve, Fill, Font, HAlign, Join, PointStyle, Pt, Rect, Size, Stroke, TextRole, VAlign,
+        Cap, Curve, Dash, Fill, Font, HAlign, Join, PointStyle, Pt, Rect, Size, Stroke, TextRole,
+        VAlign,
     };
 
     const RED: Color = Color::rgb(255, 0, 0);
@@ -523,7 +596,11 @@ mod tests {
             [f(seg, 0), f(seg, 1), f(seg, 2), f(seg, 3), f(seg, 4)],
             [0.0, 1.0, 1.0, 1.0, 2.0]
         );
-        assert_eq!(&seg[20..], &[1, 2, 3, 4]);
+        assert_eq!(&seg[20..24], &[1, 2, 3, 4]);
+        // dist_start 0, no flags, solid.
+        assert_eq!(f(seg, 6), 0.0);
+        assert_eq!(&seg[28..32], &[0; 4]);
+        assert_eq!(&seg[32..], &u32::MAX.to_le_bytes());
         let pt = &b.chunks[Kind::Point.index()][0];
         assert_eq!(pt.len(), POINT_STRIDE);
         // No stroke: width 0 and the stroke colour equals the fill.
@@ -604,6 +681,82 @@ mod tests {
                 (Kind::Rect, 1, 0, 1),
             ]
         );
+    }
+
+    fn zigzag(join: Join, dash: Option<Dash>) -> Mark {
+        Mark::Path {
+            pts: vec![
+                Pt::new(0.0, 0.0),
+                Pt::new(10.0, 5.0),
+                Pt::new(20.0, 0.0),
+                Pt::new(30.0, 5.0),
+            ],
+            curve: Curve::Linear,
+            stroke: Stroke {
+                join,
+                dash,
+                ..stroke(2.0, false)
+            },
+            hit: None,
+        }
+    }
+
+    #[test]
+    fn a_run_of_paths_is_all_segments_then_all_joins() {
+        let b = build(
+            &scene(vec![
+                zigzag(Join::Round, None),
+                line(false),
+                zigzag(Join::Miter, None),
+                rect(0.0),
+                zigzag(Join::Bevel, None),
+            ]),
+            1.0,
+            BIG,
+        );
+        assert_eq!(
+            runs(&b),
+            [
+                (Kind::Segment, 7), // 3 + 1 + 3
+                (Kind::Join, 4),    // 2 + 2
+                (Kind::Rect, 1),
+                (Kind::Segment, 3),
+                (Kind::Join, 2),
+            ]
+        );
+        assert!(b.draws.iter().all(|d| d.dash_batch.is_none()));
+    }
+
+    #[test]
+    fn dash_patterns_split_draws_every_64_distinct_patterns() {
+        let dash = |n: usize| Some(Dash::new(vec![1.0 + n as f32, 2.0], 0.0).unwrap());
+        let mut marks: Vec<Mark> = (0..70).map(|n| zigzag(Join::Miter, dash(n))).collect();
+        // A solid path joins whichever draw is open.
+        marks.insert(3, zigzag(Join::Miter, None));
+        let b = build(&scene(marks), 1.0, BIG);
+        let segs: Vec<_> = b
+            .draws
+            .iter()
+            .filter(|d| d.kind == Kind::Segment)
+            .map(|d| (d.count, d.dash_batch))
+            .collect();
+        // 64 dashed paths and the solid one, then the other 6.
+        assert_eq!(segs, [(65 * 3, Some(0)), (6 * 3, Some(1))]);
+        assert_eq!(b.dashes.batches(), 2);
+        assert_eq!(b.draws.len(), 4);
+    }
+
+    #[test]
+    fn lines_honour_dash_from_the_snapped_start() {
+        let mut l = line(true);
+        if let Mark::Line { stroke, .. } = &mut l {
+            stroke.dash = Some(Dash::new(vec![4.0, 2.0], 1.0).unwrap());
+        }
+        let b = build(&scene(vec![l]), 2.0, BIG);
+        let seg = &b.chunks[Kind::Segment.index()][0];
+        assert_eq!(&seg[32..], &0u32.to_le_bytes());
+        assert_eq!(f32::from_le_bytes(seg[24..28].try_into().unwrap()), 0.0);
+        assert_eq!(b.draws[0].dash_batch, Some(0));
     }
 
     #[test]

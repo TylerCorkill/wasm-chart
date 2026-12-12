@@ -1,0 +1,99 @@
+{
+  "name": "dash-offset-3",
+  "width": 160,
+  "height": 120,
+  "dpr": [
+    1,
+    2
+  ],
+  "tolerance": {
+    "maxDiffRatio": 0.0015,
+    "why": "Tighter than the 0.5% default: on 160x120 a missing join or cap costs 50 to 100 px at 1x, which 0.5% (96 px) would let through. Correct renderers differ from the SVG by under 10 px."
+  },
+  "scene": {
+    "size": {
+      "w": 160,
+      "h": 120
+    },
+    "background": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "marks": [
+      {
+        "kind": "line",
+        "a": {
+          "x": 10,
+          "y": 20
+        },
+        "b": {
+          "x": 150,
+          "y": 20
+        },
+        "stroke": {
+          "color": {
+            "r": 0,
+            "g": 114,
+            "b": 178,
+            "a": 255
+          },
+          "width": 2,
+          "dash": {
+            "pattern": [
+              6,
+              4
+            ],
+            "offset": 3
+          },
+          "join": "miter",
+          "cap": "butt",
+          "snap": false
+        }
+      },
+      {
+        "kind": "path",
+        "pts": [
+          {
+            "x": 10,
+            "y": 55
+          },
+          {
+            "x": 100,
+            "y": 55
+          },
+          {
+            "x": 145,
+            "y": 95
+          },
+          {
+            "x": 20,
+            "y": 105
+          }
+        ],
+        "curve": "linear",
+        "stroke": {
+          "color": {
+            "r": 0,
+            "g": 114,
+            "b": 178,
+            "a": 255
+          },
+          "width": 2,
+          "dash": {
+            "pattern": [
+              6,
+              4
+            ],
+            "offset": 3
+          },
+          "join": "miter",
+          "cap": "butt",
+          "snap": false
+        },
+        "hit": null
+      }
+    ]
+  }
+}
