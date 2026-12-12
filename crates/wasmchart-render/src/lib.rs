@@ -15,6 +15,16 @@ pub mod canvas2d;
 #[cfg(feature = "canvas")]
 pub mod canvas;
 
+/// SVG string output (`render_svg`).
+#[cfg(feature = "svg")]
+pub mod svg;
+#[cfg(feature = "svg")]
+pub use svg::{SvgOptions, render_svg};
+
+/// Snapshot harness (`assert_svg_snapshot!`) over insta.
+#[cfg(feature = "testing")]
+pub mod testing;
+
 use wasmchart_core::scene::{Scene, Size};
 
 /// Draws a [`Scene`] onto a surface.
