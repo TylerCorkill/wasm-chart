@@ -52,6 +52,8 @@ impl Handle {
     /// success the built chart replaces the previous one; on failure the previous one stays and
     /// the error is a plain `{ path, message }` object.
     pub fn build<K: ChartKind + 'static>(&mut self, spec: JsValue) -> Result<(), JsValue> {
+        #[cfg(feature = "fixtures")]
+        crate::bench::count_build();
         let value: serde_json::Value = serde_wasm_bindgen::from_value(spec)
             .map_err(|e| error_object(&SpecError::new("", e.to_string())))?;
         let built = build_in_zone::<K>(

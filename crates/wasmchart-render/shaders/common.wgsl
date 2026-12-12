@@ -63,3 +63,13 @@ fn output_color(c: vec4<f32>) -> vec4<f32> {
     }
     return vec4<f32>(rgb * c.a, c.a);
 }
+
+// A straight RGBA8 word (r in the low byte) as 0..1 floats. (unpack4x8unorm is not available on WebGL2.)
+fn unpack_rgba(c: u32) -> vec4<f32> {
+    return vec4<f32>(
+        f32(c & 255u),
+        f32((c >> 8u) & 255u),
+        f32((c >> 16u) & 255u),
+        f32(c >> 24u),
+    ) / 255.0;
+}

@@ -31,7 +31,7 @@
 //! - [`SegmentInstance`](crate::gpu::batch::SegmentInstance), 36 bytes: `ax, ay, bx, by, width: f32`, `color: u32`,
 //!   `dist_start: f32`, `flags`, `dash: u32`. A quad from `a` to `b`, butt-capped unless the
 //!   flags extend it, discarded where its dash pattern has a gap.
-//! - [`JoinInstance`](crate::gpu::stroke::JoinInstance), 44 bytes: a join or round cap, drawn as 24 triangles.
+//! - [`JoinInstance`](crate::gpu::stroke::JoinInstance), 44 bytes: a join or round cap, drawn as a triangle strip of at most 24 vertices.
 //! - [`PointInstance`](crate::gpu::batch::PointInstance), 24 bytes: `x, y, radius, stroke_width: f32`, `fill, stroke: u32`.
 //!   A quad of side `2 * (radius + stroke_width / 2) + 1`; the fragment shader fills inside the
 //!   radius, strokes the band `|d - radius| <= stroke_width / 2` and discards the rest. A Point
@@ -114,10 +114,12 @@ pub use shared::GpuShared;
 #[cfg(target_arch = "wasm32")]
 mod renderer {
     use std::rc::Rc;
+    use std::sync::{Arc, Mutex};
+    use std::task::{Poll, Waker};
 
-    use wasm_bindgen::JsValue;
+    use wasm_bindgen::{JsCast, JsValue};
     use wasmchart_core::scene::{Color, Scene, Size};
-    use web_sys::{HtmlCanvasElement, ImageBitmapRenderingContext};
+    use web_sys::{HtmlCanvasElement, ImageBitmapRenderingContext, WebGl2RenderingContext};
     use wgpu::util::DeviceExt;
 
     use super::batch::{self, Kind};
@@ -132,6 +134,36 @@ mod renderer {
     /// [`GpuShared`]; this holds one chart's canvas, its surface (WebGPU) or bitmap context
     /// (WebGL2), instance buffers and uniforms. The canvas's CSS size is the caller's job;
     /// `render` sets its backing store to `round(size * dpr)`.
+    /// Resolves in a later task (a `MessageChannel` round trip, no timer clamping).
+    async fn next_task() {
+        let Ok(channel) = web_sys::MessageChannel::new() else {
+            return;
+        };
+        let port = channel.port2();
+        let promise = js_sys::Promise::new(&mut |resolve, _| {
+            channel.port1().set_onmessage(Some(&resolve));
+        });
+        let _ = port.post_message(&JsValue::NULL);
+        let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
+        channel.port1().close();
+    }
+
+    /// Shared between `wait_idle` and the queue's completion callback.
+    #[derive(Default)]
+    struct IdleState {
+        done: bool,
+        waker: Option<Waker>,
+    }
+
+    /// The last uploaded frame: the scene it came from and what is needed to draw it again.
+    struct Uploaded {
+        scene: Scene,
+        dpr: f32,
+        draws: Vec<batch::Draw>,
+        dashes: super::stroke::DashTable,
+        instances: u32,
+    }
+
     pub struct GpuRenderer {
         canvas: HtmlCanvasElement,
         shared: Rc<GpuShared>,
@@ -147,6 +179,7 @@ mod renderer {
         /// always at least one, which solid strokes bind without reading.
         dashes: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
         stats: FrameStats,
+        last: Option<Uploaded>,
         reported: bool,
         /// Whether the surface can be copied from (`COPY_SRC`).
         can_capture: bool,
@@ -331,6 +364,7 @@ mod renderer {
                 buffers: [Vec::new(), Vec::new(), Vec::new(), Vec::new()],
                 dashes: Vec::new(),
                 stats: FrameStats::default(),
+                last: None,
                 reported: false,
                 can_capture,
                 capture: None,
@@ -411,6 +445,59 @@ mod renderer {
         }
 
         /// Counters of the last `render` call.
+        /// Resolves once the GPU has finished the work submitted so far: WebGPU waits for the
+        /// queue (`onSubmittedWorkDone`), WebGL2 calls `finish()` on the shared surface's
+        /// context (the one wgpu uses). Used by the benchmarks (WART-32); a normal frame never
+        /// waits.
+        pub async fn wait_idle(&self) {
+            match self.shared.gl() {
+                None => {
+                    let state = Arc::new(Mutex::new(IdleState::default()));
+                    let cb = Arc::clone(&state);
+                    self.shared.queue().on_submitted_work_done(move || {
+                        let mut s = cb.lock().unwrap_or_else(|e| e.into_inner());
+                        s.done = true;
+                        if let Some(w) = s.waker.take() {
+                            w.wake();
+                        }
+                    });
+                    std::future::poll_fn(|cx| {
+                        let mut s = state.lock().unwrap_or_else(|e| e.into_inner());
+                        if s.done {
+                            Poll::Ready(())
+                        } else {
+                            s.waker = Some(cx.waker().clone());
+                            Poll::Pending
+                        }
+                    })
+                    .await;
+                }
+                Some(gl) => {
+                    // Asking for the context again returns the one wgpu made.
+                    if let Ok(Some(ctx)) = gl.canvas.get_context("webgl2")
+                        && let Ok(ctx) = ctx.dyn_into::<WebGl2RenderingContext>()
+                    {
+                        // `finish()` returns at once in Chrome's command buffer, so a fence
+                        // polled between tasks says when the GPU is really done.
+                        ctx.finish();
+                        let sync =
+                            ctx.fence_sync(WebGl2RenderingContext::SYNC_GPU_COMMANDS_COMPLETE, 0);
+                        ctx.flush();
+                        if let Some(sync) = sync {
+                            while ctx
+                                .get_sync_parameter(&sync, WebGl2RenderingContext::SYNC_STATUS)
+                                .as_f64()
+                                != Some(f64::from(WebGl2RenderingContext::SIGNALED))
+                            {
+                                next_task().await;
+                            }
+                            ctx.delete_sync(Some(&sync));
+                        }
+                    }
+                }
+            }
+        }
+
         pub fn stats(&self) -> FrameStats {
             self.stats
         }
@@ -523,16 +610,38 @@ mod renderer {
             };
 
             let max_buffer_size = shared.max_buffer_size();
-            let batches = batch::build(scene, dpr, max_buffer_size);
-            for kind in Kind::ALL {
-                let k = kind.index();
-                for (i, chunk) in batches.chunks[k].iter().enumerate() {
-                    if self.buffers[k].len() <= i {
-                        self.buffers[k].push(GrowBuffer::new());
+            // The same scene at the same dpr (a redraw) keeps the instance buffers of the last
+            // frame: nothing is batched or uploaded again (WART-32).
+            let reuse = self
+                .last
+                .as_ref()
+                .is_some_and(|f| f.dpr.to_bits() == dpr.to_bits() && f.scene == *scene);
+            if !reuse {
+                let batches = batch::build(scene, dpr, max_buffer_size);
+                for kind in Kind::ALL {
+                    let k = kind.index();
+                    for (i, chunk) in batches.chunks[k].iter().enumerate() {
+                        if self.buffers[k].len() <= i {
+                            self.buffers[k].push(GrowBuffer::new());
+                        }
+                        self.buffers[k][i].upload(device, queue, chunk, max_buffer_size);
                     }
-                    self.buffers[k][i].upload(device, queue, chunk, max_buffer_size);
                 }
+                self.last = Some(Uploaded {
+                    scene: scene.clone(),
+                    dpr,
+                    instances: batches.instances(),
+                    draws: batches.draws,
+                    dashes: batches.dashes,
+                });
             }
+            let Some(last) = self.last.as_ref() else {
+                return;
+            };
+            let stats = FrameStats {
+                draw_calls: last.draws.len() as u32,
+                instances: last.instances,
+            };
             // Backing size over dpr, so css * dpr / backing is exact in device px.
             let uniforms = [
                 (w as f32) / dpr,
@@ -545,7 +654,7 @@ mod renderer {
                 bytes[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
             }
             queue.write_buffer(&self.uniform, 0, &bytes);
-            for i in 0..batches.dashes.batches().max(1) {
+            for i in 0..last.dashes.batches().max(1) {
                 if self.dashes.len() <= i {
                     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
                         label: Some("wasmchart dashes"),
@@ -563,8 +672,8 @@ mod renderer {
                     });
                     self.dashes.push((buffer, group));
                 }
-                if i < batches.dashes.batches() {
-                    queue.write_buffer(&self.dashes[i].0, 0, &batches.dashes.table_bytes(i));
+                if i < last.dashes.batches() {
+                    queue.write_buffer(&self.dashes[i].0, 0, &last.dashes.table_bytes(i));
                 }
             }
 
@@ -630,21 +739,24 @@ mod renderer {
                     color_attachments: &attachments,
                     ..Default::default()
                 });
-                for d in &batches.draws {
+                for d in &last.draws {
                     let stride = d.kind.stride() as u64;
                     let Some(buffer) = self.buffers[d.kind.index()][d.chunk].buffer() else {
                         continue;
                     };
                     let from = u64::from(d.first) * stride;
                     let to = from + u64::from(d.count) * stride;
-                    pass.set_pipeline(self.pipelines.get(d.kind));
+                    let stroke = matches!(d.kind, Kind::Segment | Kind::Join);
+                    // A stroke draw with no dashed instance runs the variant without dashes.
+                    let solid = stroke && d.dash_batch.is_none();
+                    pass.set_pipeline(self.pipelines.get(d.kind, solid));
                     pass.set_bind_group(0, &self.globals, &[]);
-                    if matches!(d.kind, Kind::Segment | Kind::Join) {
+                    if stroke && !solid {
                         let table = d.dash_batch.unwrap_or(0) as usize;
                         pass.set_bind_group(1, &self.dashes[table].1, &[]);
                     }
                     pass.set_vertex_buffer(0, buffer.slice(from..to));
-                    pass.draw(0..d.kind.vertices(), 0..d.count);
+                    pass.draw(0..d.vertices, 0..d.count);
                 }
             }
             if let Some(c) = &self.capture {
@@ -690,10 +802,7 @@ mod renderer {
                     }
                 });
             }
-            self.stats = FrameStats {
-                draw_calls: batches.draws.len() as u32,
-                instances: batches.instances(),
-            };
+            self.stats = stats;
         }
     }
 }

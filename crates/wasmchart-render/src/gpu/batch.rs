@@ -14,7 +14,10 @@
 
 use wasmchart_core::scene::{Color, Mark, Pt, Scene, Stroke, flatten, snap_line};
 
-use super::stroke::{DashId, DashTable, JoinInstance, stroke_polyline};
+use super::stroke::{
+    CORNER_VERTICES, DashId, DashTable, JOIN_ROUND, JoinInstance, KIND_MASK, SIDES_SHIFT,
+    round_sides, stroke_polyline,
+};
 
 /// Bytes of one [`RectInstance`].
 pub const RECT_STRIDE: usize = 20;
@@ -52,10 +55,12 @@ impl Kind {
         }
     }
 
-    /// Vertices drawn per instance (`Join` is a triangle list, the others a 4-vertex strip).
+    /// Most vertices drawn per instance: every kind is a triangle strip (a join is a disc's
+    /// polygon in zigzag order, or four corner points). A join draw may use fewer, see
+    /// [`Draw::vertices`].
     pub const fn vertices(self) -> u32 {
         match self {
-            Kind::Join => super::stroke::JOIN_VERTICES,
+            Kind::Join => super::stroke::ROUND_SIDES,
             _ => 4,
         }
     }
@@ -191,6 +196,8 @@ pub struct Draw {
     pub first: u32,
     /// Number of instances.
     pub count: u32,
+    /// Vertices drawn per instance.
+    pub vertices: u32,
     /// Which 64-pattern dash table the draw reads; `None` when none of its instances is dashed.
     pub dash_batch: Option<u32>,
 }
@@ -215,6 +222,7 @@ impl Batches {
 
 struct Builder {
     out: Batches,
+    dpr: f32,
     max_instances: [usize; 4],
     /// Segments, then joins, of the run of Path and Line marks being collected.
     segments: Vec<(Option<u32>, SegmentInstance)>,
@@ -222,7 +230,7 @@ struct Builder {
 }
 
 impl Builder {
-    fn new(max_buffer_size: u64) -> Builder {
+    fn new(max_buffer_size: u64, dpr: f32) -> Builder {
         let cap = |stride: usize| {
             usize::try_from(max_buffer_size / stride as u64)
                 .unwrap_or(usize::MAX)
@@ -230,6 +238,7 @@ impl Builder {
         };
         Builder {
             out: Batches::default(),
+            dpr,
             max_instances: [
                 cap(RECT_STRIDE),
                 cap(SEGMENT_STRIDE),
@@ -245,11 +254,22 @@ impl Builder {
     fn flush_strokes(&mut self) {
         let segments = std::mem::take(&mut self.segments);
         for (batch, inst) in &segments {
-            self.push(Kind::Segment, *batch, |o| inst.write(o));
+            self.push(Kind::Segment, *batch, 4, |o| inst.write(o));
         }
         let joins = std::mem::take(&mut self.joins);
+        // One polygon size for the whole run: the finest one any of its discs needs. A run
+        // without a round join draws only the four corner points.
+        let widest = joins.iter().map(|(_, j)| j.width).fold(0.0, f32::max);
+        let sides = round_sides(widest, self.dpr);
+        let vertices = if joins.iter().any(|(_, j)| j.kind == JOIN_ROUND) {
+            sides
+        } else {
+            CORNER_VERTICES
+        };
         for (batch, inst) in &joins {
-            self.push(Kind::Join, *batch, |o| inst.write(o));
+            let mut inst = *inst;
+            inst.kind = (inst.kind & KIND_MASK) | sides << SIDES_SHIFT;
+            self.push(Kind::Join, *batch, vertices, |o| inst.write(o));
         }
         // Keep the allocations for the next run.
         (self.segments, self.joins) = (segments, joins);
@@ -272,7 +292,13 @@ impl Builder {
 
     /// Appends one instance of `kind` through `write`, extending the current draw when it is the
     /// same kind in the same chunk, else starting a new one.
-    fn push(&mut self, kind: Kind, batch: Option<u32>, write: impl FnOnce(&mut Vec<u8>)) {
+    fn push(
+        &mut self,
+        kind: Kind,
+        batch: Option<u32>,
+        vertices: u32,
+        write: impl FnOnce(&mut Vec<u8>),
+    ) {
         let k = kind.index();
         let stride = kind.stride();
         let chunks = &mut self.out.chunks[k];
@@ -290,6 +316,7 @@ impl Builder {
             Some(d)
                 if d.kind == kind
                     && d.chunk == chunk
+                    && d.vertices == vertices
                     && (batch.is_none() || d.dash_batch.is_none() || d.dash_batch == batch) =>
             {
                 d.count += 1;
@@ -300,6 +327,7 @@ impl Builder {
                 chunk,
                 first: index,
                 count: 1,
+                vertices,
                 dash_batch: batch,
             }),
         }
@@ -313,7 +341,7 @@ fn stroke_ok(width: f32) -> bool {
 /// Packs `scene` for a device pixel ratio of `dpr` (used to snap Lines whose stroke asks for it).
 /// `max_buffer_size` bounds the bytes of every chunk.
 pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
-    let mut b = Builder::new(max_buffer_size);
+    let mut b = Builder::new(max_buffer_size, dpr);
     for mark in &scene.marks {
         if !mark.is_finite() {
             continue;
@@ -329,7 +357,7 @@ pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
                     h: y1 - y0,
                     color: pack_color(fill.color),
                 };
-                b.push(Kind::Rect, None, |o| inst.write(o));
+                b.push(Kind::Rect, None, 4, |o| inst.write(o));
             }
             Mark::Path {
                 pts, curve, stroke, ..
@@ -374,7 +402,7 @@ pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
                     fill,
                     stroke,
                 };
-                b.push(Kind::Point, None, |o| inst.write(o));
+                b.push(Kind::Point, None, 4, |o| inst.write(o));
             }
             Mark::Text { .. } => {}
         }
@@ -478,6 +506,34 @@ mod tests {
     }
 
     const BIG: u64 = 1 << 30;
+
+    #[test]
+    fn join_draws_use_as_many_vertices_as_their_discs_need() {
+        let round = |width: f32, join: Join| Mark::Path {
+            pts: vec![Pt::new(0.0, 0.0), Pt::new(5.0, 0.0), Pt::new(5.0, 5.0)],
+            curve: Curve::Linear,
+            stroke: Stroke {
+                join,
+                ..stroke(width, false)
+            },
+            hit: None,
+        };
+        let joins = |m: Mark, dpr: f32| {
+            let b = build(&scene(vec![m]), dpr, BIG);
+            let d = b.draws.iter().find(|d| d.kind == Kind::Join).unwrap();
+            (d.vertices, b.chunks[Kind::Join.index()][0].clone())
+        };
+        let kind_of = |bytes: &[u8]| u32::from_le_bytes(bytes[36..40].try_into().unwrap());
+        // A 2 px round join: a 10-gon, its sides next to the kind.
+        let (v, bytes) = joins(round(2.0, Join::Round), 1.0);
+        assert_eq!(v, 10);
+        assert_eq!(kind_of(&bytes), JOIN_ROUND | 10 << SIDES_SHIFT);
+        // At DPR 2 the disc is wider on the device: a 15-gon.
+        assert_eq!(joins(round(2.0, Join::Round), 2.0).0, 15);
+        // A wide stroke keeps every side, a bevel or miter needs only the four corners.
+        assert_eq!(joins(round(8.0, Join::Round), 1.0).0, 24);
+        assert_eq!(joins(round(8.0, Join::Bevel), 1.0).0, CORNER_VERTICES);
+    }
 
     #[test]
     fn consecutive_same_kind_marks_are_one_draw() {

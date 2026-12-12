@@ -16,3 +16,4 @@ packages/conformance/wasm/
 *.pending-snap
 *.snap.new.*
 packages/conformance/test-results/
+.budgets/
