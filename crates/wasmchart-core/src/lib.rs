@@ -11,6 +11,7 @@ pub mod layout;
 pub mod scale;
 pub mod scene;
 pub mod spec;
+pub mod text;
 pub mod theme;
 pub mod transform;
 
