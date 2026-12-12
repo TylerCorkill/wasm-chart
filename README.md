@@ -9,7 +9,7 @@ Charts for the web, rendered by a Rust engine compiled to WebAssembly. Two npm p
 3. `pnpm install`
 4. `pnpm build` (builds `canvas.wasm` and `gpu.wasm`, then the packages). `pnpm build:wasm` builds only the wasm and prints its sizes.
 
-`pnpm typecheck` needs `pnpm build:wasm` first: the packages import the generated wasm-bindgen glue and its `.d.ts`. `pnpm check:ssr` builds, packs both packages and imports them in Node with browser globals forbidden.
+`pnpm typecheck` needs `pnpm build:wasm` and `node bench/ts-vs-wasm/scripts/build.mjs` first: the packages and the benchmark import generated wasm-bindgen glue and its `.d.ts`. `pnpm check:ssr` builds, packs both packages and imports them in Node with browser globals forbidden.
 
 ## Testing
 

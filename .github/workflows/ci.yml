@@ -50,6 +50,8 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm build
       - run: pnpm check:dist
+      - name: Build the benchmark's wasm (its typecheck imports the generated glue)
+        run: node bench/ts-vs-wasm/scripts/build.mjs
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm check:ssr
