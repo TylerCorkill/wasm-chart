@@ -1,0 +1,160 @@
+{
+ "name": "single",
+ "numpy_version": "2.5.5",
+ "values": [
+  2.5
+ ],
+ "cases": [
+  {
+   "name": "default",
+   "bins": null,
+   "edges": [
+    2.0,
+    3.0
+   ],
+   "counts": [
+    1
+   ],
+   "total": 1,
+   "warnings": []
+  },
+  {
+   "name": "count-10",
+   "bins": {
+    "count": 10
+   },
+   "edges": [
+    2.0,
+    2.1,
+    2.2,
+    2.3,
+    2.4,
+    2.5,
+    2.6,
+    2.7,
+    2.8,
+    2.9,
+    3.0
+   ],
+   "counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "total": 1,
+   "warnings": []
+  },
+  {
+   "name": "count-1",
+   "bins": {
+    "count": 1
+   },
+   "edges": [
+    2.0,
+    3.0
+   ],
+   "counts": [
+    1
+   ],
+   "total": 1,
+   "warnings": []
+  },
+  {
+   "name": "sturges",
+   "bins": {
+    "method": "sturges"
+   },
+   "edges": [
+    2.0,
+    3.0
+   ],
+   "counts": [
+    1
+   ],
+   "total": 1,
+   "warnings": []
+  },
+  {
+   "name": "scott",
+   "bins": {
+    "method": "scott"
+   },
+   "edges": [
+    2.0,
+    3.0
+   ],
+   "counts": [
+    1
+   ],
+   "total": 1,
+   "warnings": []
+  },
+  {
+   "name": "freedman-diaconis",
+   "bins": {
+    "method": "freedman-diaconis"
+   },
+   "edges": [
+    2.0,
+    3.0
+   ],
+   "counts": [
+    1
+   ],
+   "total": 1,
+   "warnings": []
+  },
+  {
+   "name": "thresholds",
+   "bins": {
+    "thresholds": [
+     2.4,
+     2.6,
+     2.8,
+     3.0,
+     3.2,
+     3.4
+    ]
+   },
+   "edges": [
+    2.4,
+    2.6,
+    2.8,
+    3.0,
+    3.2,
+    3.4
+   ],
+   "counts": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "total": 1,
+   "warnings": []
+  },
+  {
+   "name": "width",
+   "bins": {
+    "width": 0.14285714285714285
+   },
+   "edges": [
+    2.4285714285714284,
+    2.571428571428571
+   ],
+   "counts": [
+    1
+   ],
+   "total": 1,
+   "warnings": []
+  }
+ ]
+}
