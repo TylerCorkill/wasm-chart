@@ -3,5 +3,6 @@ packages:
   - "examples/*"
   - "spikes/*"
   - "bench/*"
+  - "packages/cli/tests/fixtures/*"
 allowBuilds:
   esbuild: true

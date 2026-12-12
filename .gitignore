@@ -25,3 +25,8 @@ spikes/turbopack-trim/playwright-report/
 spikes/turbopack-trim/tsconfig.tsbuildinfo
 spikes/turbopack-trim/.next-start.log
 .budgets/
+
+packages/cli/tests/.tmp/
+packages/cli/tests/fixtures/*/.next/
+packages/cli/tests/fixtures/*/next-env.d.ts
+packages/cli/tests/fixtures/*/tsconfig.tsbuildinfo
