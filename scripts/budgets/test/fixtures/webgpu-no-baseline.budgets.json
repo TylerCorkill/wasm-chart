@@ -1,0 +1,30 @@
+{
+  "size": {
+    "canvas-wasm-gzip": {
+      "maxBytes": 1000
+    },
+    "gpu-wasm-gzip": {
+      "maxBytes": 2000
+    },
+    "canvas-wasm-trimmed-line": {
+      "histogramShareSlack": 0.9
+    }
+  },
+  "speed": {
+    "line-first-draw-10k:canvas:dpr1": {
+      "ciBaselineMs": 10,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-redraw-1m:gpu-webgpu:dpr1": {
+      "ciBaselineMs": null,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "bin-1m:default": {
+      "ciBaselineMs": 30,
+      "factor": 2,
+      "targetMs": 50
+    }
+  }
+}

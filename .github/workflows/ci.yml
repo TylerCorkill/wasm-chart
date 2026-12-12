@@ -55,6 +55,8 @@ jobs:
           tool: wasm-bindgen@${{ steps.wbg.outputs.version }}
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm build
+      - name: Unstripped canvas build for the size budgets (WART-52)
+        run: node packages/trim/scripts/build-unstripped.mjs
       - name: No chart dispatch in the wasm source, no test chart in the release wasm (WART-28)
         run: pnpm check:exports
       - run: pnpm check:dist
@@ -102,6 +104,10 @@ jobs:
           path: |
             packages/canvas/dist
             packages/gpu/dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-unstripped
+          path: target/wasm-build/unstripped/canvas_bg.wasm
       - name: Check for the trimming spike
         id: trim
         run: echo "exists=$([ -f spikes/trim/run.mjs ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -222,3 +228,40 @@ jobs:
         with:
           name: perf-measurements
           path: .budgets/measurements.json
+
+  budgets:
+    name: budgets
+    needs: [build, perf]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: ./.github/actions/setup-pnpm
+      # Each artifact is downloaded to where its upload's common root puts the files back.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-dist
+          path: packages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-unstripped
+          path: target/wasm-build/unstripped
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: perf-measurements
+          path: .budgets
+      - name: Cache twiggy (pinned, WART-43)
+        id: twiggy
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/twiggy
+          key: twiggy-0.8.0-${{ runner.os }}
+      - name: Install twiggy
+        if: steps.twiggy.outputs.cache-hit != 'true'
+        run: cargo install twiggy --version 0.8.0 --locked
+      - run: pnpm --filter @wasmchart/trim build
+      - run: node scripts/budgets/measure-size.mjs
+      - name: Check the size and speed budgets (WART-52)
+        run: node scripts/budgets/check.mjs

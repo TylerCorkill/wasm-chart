@@ -1,0 +1,95 @@
+{
+  "size": {
+    "canvas-wasm-gzip": {
+      "maxBytes": 153600
+    },
+    "gpu-wasm-gzip": {
+      "maxBytes": 1126400
+    },
+    "canvas-wasm-trimmed-line": {
+      "histogramShareSlack": 0.9
+    }
+  },
+  "speed": {
+    "line-first-draw-10k:canvas:dpr1": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-first-draw-10k:gpu-webgpu:dpr1": {
+      "ciBaselineMs": null,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-first-draw-10k:gpu-webgl2:dpr1": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-first-draw-10k:canvas:dpr2": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-first-draw-10k:gpu-webgpu:dpr2": {
+      "ciBaselineMs": null,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-first-draw-10k:gpu-webgl2:dpr2": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-redraw-1m:gpu-webgpu:dpr1": {
+      "ciBaselineMs": null,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-redraw-1m:gpu-webgl2:dpr1": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-redraw-1m:gpu-webgpu:dpr2": {
+      "ciBaselineMs": null,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-redraw-1m:gpu-webgl2:dpr2": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "bin-1m:default": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 50
+    },
+    "bin-1m:count-30": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 50
+    },
+    "bin-1m:sturges": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 50
+    },
+    "bin-1m:scott": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 50
+    },
+    "bin-1m:thresholds": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 50
+    },
+    "bin-1m:width": {
+      "ciBaselineMs": 0,
+      "factor": 2,
+      "targetMs": 50
+    }
+  }
+}

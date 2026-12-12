@@ -16,3 +16,13 @@ Charts for the web, rendered by a Rust engine compiled to WebAssembly. Two npm p
 - `pnpm test`: unit tests (Vitest). `cargo test --workspace`: Rust tests.
 - `pnpm test:browser`: Playwright, after `pnpm build` (the specs use the built `dist/`). One root config with four projects: `chromium-webgpu`, `chromium-webgl2`, `firefox`, `webkit`.
 - CI (`.github/workflows/ci.yml`) runs `rust`, `build` and one `browser (<project>)` job per project. Gating: `rust`, `build`, `browser (chromium-webgl2)`, `browser (chromium-webgpu)` (the runner's software WebGPU adapter). Non-gating: `browser (firefox)` and `browser (webkit)` until WART-51. Firefox has no WebGL2 on the runner, so that one assertion is skipped there.
+
+## Budgets
+
+The `budgets` CI job (required) fails a PR that exceeds a size budget or runs more than 2x slower than the committed CI speed baseline. `budgets.json` at the repo root is the only place holding limits and baselines. The job writes a table to its summary, one row per budget, with the budget key, limit, measured value and result. A failing row also prints an `::error::` line naming the budget and the measured value.
+
+- Size (fails the PR): `canvas-wasm-gzip`, `gpu-wasm-gzip` (gzip level 9, 1 KB = 1024 bytes) and `canvas-wasm-trimmed-line` (WART-43's rule). Size limits change only by owner decision (D11 in `docs/decisions.md`); do not edit them to make a PR pass.
+- Speed (CI regression guard only): fails when a measurement is more than `factor` x `ciBaselineMs`. `targetMs` is the plan target, informational. The real targets are measured on the owner's Mac (`docs/perf/`). `gpu-webgpu` rows show `skipped (no WebGPU adapter)` when the runner has no adapter.
+- A flaky speed row: re-run the job by hand.
+- An intended slowdown, or a new runner image: download the `perf-measurements` artifact of one CI run of the PR and run `node scripts/budgets/update-baseline.mjs --measurements <downloaded measurements.json>`, then commit `budgets.json` and note it in the PR. Use a single run, never an average.
+- Locally, after `pnpm build`, `node packages/trim/scripts/build-unstripped.mjs`, `pnpm --filter @wasmchart/trim build` and with twiggy installed: `node scripts/budgets/measure-size.mjs` writes the size keys into `.budgets/measurements.json` (git-ignored; `node scripts/perf.mjs --ci` writes the speed keys), then `node scripts/budgets/check.mjs`.
