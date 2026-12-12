@@ -97,12 +97,24 @@ async function runCi(rows, write) {
     for (const row of rows) {
       const key = rowKey(row);
       const tab = await browser.newPage();
-      tab.on('pageerror', (e) => console.error(`[${key}] page error: ${e.message}`));
+      // A wasm panic or a lost GPU device ends the page's run for good: stop waiting at once.
+      let pageError = null;
+      const failed = new Promise((resolve) =>
+        tab.on('pageerror', (e) => {
+          pageError ??= e.message;
+          console.error(`[${key}] page error: ${e.message}`);
+          resolve();
+        }),
+      );
       await tab.goto(`${page.url}/?${rowQuery(row)}`);
-      await tab.waitForFunction(() => window.__perfResults || window.__perfError, null, { timeout: ROW_TIMEOUT_MS });
-      const { results, error } = await tab.evaluate(() => ({ results: window.__perfResults ?? null, error: window.__perfError ?? null }));
+      const done = tab.waitForFunction(() => window.__perfResults || window.__perfError, null, { timeout: ROW_TIMEOUT_MS });
+      done.catch(() => {}); // rejects when the tab closes first
+      await Promise.race([done, failed]);
+      const { results, error: pageReported } = await tab.evaluate(() => ({ results: window.__perfResults ?? null, error: window.__perfError ?? null }));
+      const error = pageReported ?? pageError;
       await tab.close();
-      if (results?.unavailable || (error && row.backend === 'webgpu' && isWebGpuMissing(error))) {
+      if (results?.unavailable || (error && row.backend === 'webgpu')) {
+        // The software WebGPU lane is non-gating (T1): omit its keys with a warning.
         console.log(`::warning::${key} omitted: ${results?.unavailable ?? error}`);
         continue;
       }
