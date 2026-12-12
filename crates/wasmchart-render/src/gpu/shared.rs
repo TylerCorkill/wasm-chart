@@ -97,8 +97,17 @@ enum State {
     Ready(Rc<GpuShared>),
 }
 
+/// What the page's backend resolved to, kept across losses and failed creations: after the
+/// first success every new creation (a recovery, or a chart made during a loss) stays on this
+/// backend and, for WebGL2, on the same `OffscreenCanvas` (WART-40, X9).
+struct Resolved {
+    pref: BackendPref,
+    gl_canvas: Option<OffscreenCanvas>,
+}
+
 thread_local! {
     static STATE: RefCell<State> = const { RefCell::new(State::Idle) };
+    static RESOLVED: RefCell<Option<Resolved>> = const { RefCell::new(None) };
 }
 
 fn device_err(e: impl std::fmt::Display) -> RenderError {
@@ -210,6 +219,12 @@ impl GpuShared {
     /// - `WebGpu`: WebGPU only; `RenderError::WebGpuUnavailable` without an adapter.
     /// - `WebGl2`: the GL backend only.
     pub async fn get_or_init(pref: BackendPref) -> Result<Rc<GpuShared>, RenderError> {
+        // Once the page has a backend it never changes, so a creation after a loss or a failed
+        // recovery asks for that one only (WebGPU does not fall back to WebGL2).
+        let (pref, reuse_canvas) = RESOLVED.with(|r| match &*r.borrow() {
+            Some(r) => (r.pref, r.gl_canvas.clone()),
+            None => (pref, None),
+        });
         enum Role {
             Ready(Rc<GpuShared>),
             Wait(js_sys::Promise, WaitSlot),
@@ -255,7 +270,18 @@ impl GpuShared {
                     .unwrap_or_else(|| Err(device_err("GPU initialisation did not finish")))
             }
             Role::Lead => {
-                let result = Self::create(pref).await.map(Rc::new);
+                let result = Self::create(pref, reuse_canvas).await.map(Rc::new);
+                if let Ok(shared) = &result {
+                    RESOLVED.with(|r| {
+                        *r.borrow_mut() = Some(Resolved {
+                            pref: match shared.backend {
+                                Backend::WebGpu => BackendPref::WebGpu,
+                                Backend::WebGl2 => BackendPref::WebGl2,
+                            },
+                            gl_canvas: shared.gl.as_ref().map(|g| g.canvas.clone()),
+                        });
+                    });
+                }
                 let waiters = STATE.with(|s| {
                     let mut state = s.borrow_mut();
                     let previous = std::mem::replace(
@@ -279,7 +305,10 @@ impl GpuShared {
         }
     }
 
-    async fn create(pref: BackendPref) -> Result<GpuShared, RenderError> {
+    async fn create(
+        pref: BackendPref,
+        reuse_canvas: Option<OffscreenCanvas>,
+    ) -> Result<GpuShared, RenderError> {
         let lost = Arc::new(Mutex::new(None));
         if pref != BackendPref::WebGl2 {
             // `request_adapter` resolves to an error when `navigator.gpu` is missing or gives no
@@ -307,8 +336,13 @@ impl GpuShared {
         }
         // WebGL2: one OffscreenCanvas holds the page's only WebGL context.
         let inst = instance(wgpu::Backends::GL);
-        let canvas = OffscreenCanvas::new(1, 1)
-            .map_err(|_| device_err("could not create an OffscreenCanvas"))?;
+        // A recovery builds on the canvas the page's listeners are attached to.
+        let recovering = reuse_canvas.is_some();
+        let canvas = match reuse_canvas {
+            Some(canvas) => canvas,
+            None => OffscreenCanvas::new(1, 1)
+                .map_err(|_| device_err("could not create an OffscreenCanvas"))?,
+        };
         let surface = inst
             .create_surface(wgpu::SurfaceTarget::OffscreenCanvas(canvas.clone()))
             .map_err(device_err)?;
@@ -333,6 +367,20 @@ impl GpuShared {
             format,
             sample_count,
         };
+        // A restored context that is lost again, or cannot be used, fails the attempt. (Only a
+        // recovery asks: the first creation makes exactly one `getContext('webgl2')` call.)
+        if recovering {
+            let usable = gl
+                .canvas
+                .get_context("webgl2")
+                .ok()
+                .flatten()
+                .and_then(|c| c.dyn_into::<web_sys::WebGl2RenderingContext>().ok())
+                .is_some_and(|c| !c.is_context_lost());
+            if !usable {
+                return Err(device_err("the WebGL2 context is lost"));
+            }
+        }
         Ok(Self::build(inst, adapter, device, queue, Some(gl), lost))
     }
 
@@ -387,6 +435,41 @@ impl GpuShared {
     /// [`GpuShared::get_or_init`] makes a new one.
     pub fn lost(&self) -> Option<String> {
         self.lost.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Marks the device as lost (what the device-lost callback does), so the next
+    /// [`GpuShared::get_or_init`] makes a new one. Recovery uses it when the browser says the
+    /// device or context is gone before wgpu's own callback ran, and for WebGL2, which has none.
+    pub fn mark_lost(&self, why: &str) {
+        self.lost
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(|| why.to_string());
+    }
+
+    /// One recovery attempt (WART-40): replaces the current state, lost or not, with a new one on
+    /// the same backend: a new adapter and device on WebGPU (one adapter request), new resources
+    /// on the page's one `OffscreenCanvas` on WebGL2. On failure nothing is cached.
+    pub async fn recover() -> Result<Rc<GpuShared>, RenderError> {
+        if let Some(current) = Self::current() {
+            current.mark_lost("recovering");
+        }
+        let shared = Self::get_or_init(BackendPref::Auto).await?;
+        // A device lost while it was being made fails the attempt: the loss continues the episode.
+        match shared.lost() {
+            Some(why) => Err(device_err(format!("the new gpu device was lost {why}"))),
+            None => Ok(shared),
+        }
+    }
+
+    /// The shared `GPUDevice` on WebGPU; `None` on WebGL2.
+    pub fn webgpu_device(&self) -> Option<JsValue> {
+        self.device.as_webgpu().map(|d| JsValue::from(d.clone()))
+    }
+
+    /// The shared WebGL2 `OffscreenCanvas`; `None` on WebGPU.
+    pub fn gl_canvas(&self) -> Option<OffscreenCanvas> {
+        self.gl.as_ref().map(|g| g.canvas.clone())
     }
 
     /// The shared device.

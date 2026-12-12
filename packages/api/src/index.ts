@@ -6,6 +6,7 @@ export { createChartFactory, type MakeHandle } from './create-chart';
 export type { Backend, Chart, DeepPartial } from './handle';
 export { createInit, isSupported, probeCanvas2d, probeWebGl2, probeWebGpuAdapter } from './support';
 export { registerHooks, type Hooks } from './hooks';
+export { liveCharts, recoveryState, setRecoveryState, type RecoveryState } from './recovery';
 export type {
   ChartItem,
   ChartLeaveEvent,
@@ -24,6 +25,7 @@ export { getChart, register } from './registry';
 export { histogram } from './charts/histogram';
 export { line } from './charts/line';
 export { setWarningsEnabled, warn, warnPage, type WarningEntry } from './warn';
+export { defineElementFor, type ElementConfig, type WasmChartElement, type WasmChartEventMap } from './element';
 export { ChartSpecError } from './errors';
 export {
   extractData,

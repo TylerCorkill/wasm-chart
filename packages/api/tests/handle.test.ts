@@ -52,6 +52,7 @@ function fakeHandle(log: string[] = [], opts: { failApply?: () => unknown } = {}
     log,
     freed: 0,
     set_size: () => void log.push('set_size'),
+    resize: () => undefined,
     set_datasets: (sets) => void log.push(`set_datasets:${sets.length}`),
     replace_dataset: (slot) => void log.push(`replace:${slot}`),
     release_dataset: (slot) => void log.push(`release:${slot}`),
@@ -373,7 +374,7 @@ describe('replaceSpec and the hooks', () => {
   test('the symbol hooks are not enumerable', async () => {
     const { chart } = await ready();
     expect(Object.getOwnPropertySymbols(chart).length).toBe(2);
-    expect(Object.keys(chart).sort()).toEqual(['backend', 'destroy', 'on', 'setData', 'toSVG', 'update']);
+    expect(Object.keys(chart).sort()).toEqual(['backend', 'destroy', 'on', 'resize', 'setData', 'toSVG', 'update']);
     for (const sym of Object.getOwnPropertySymbols(chart)) {
       expect(Object.getOwnPropertyDescriptor(chart, sym)!.enumerable).toBe(false);
     }

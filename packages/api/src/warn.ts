@@ -15,13 +15,15 @@ const pagePrinted = new Set<string>();
 /**
  * Prints `[wasmchart Wnnn] message` with `console.warn`, once per page: the same line is not
  * printed twice. Nothing is printed, and nothing remembered, while warnings are off.
+ * Returns whether this call printed the line.
  */
-export function warnPage(code: string, message: string): void {
-  if (!enabled) return;
+export function warnPage(code: string, message: string): boolean {
+  if (!enabled) return false;
   const line = `[wasmchart ${code}] ${message}`;
-  if (pagePrinted.has(line)) return;
+  if (pagePrinted.has(line)) return false;
   pagePrinted.add(line);
   console.warn(line);
+  return true;
 }
 
 /** Turns all warning output on or off (`init({ warnings: false })`, WART-39). On by default. */

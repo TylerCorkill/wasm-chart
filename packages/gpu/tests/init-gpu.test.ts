@@ -39,6 +39,7 @@ async function fakeFirstChart(api: Awaited<ReturnType<typeof setup>>['api'], gpu
   api.register(api.defineChart('fake', () => () => undefined, { a11yName: 'Fake' }));
   const handle = {
     set_size: () => undefined,
+    resize: () => undefined,
     set_datasets: () => undefined,
     warnings: () => [],
     render: () => undefined,

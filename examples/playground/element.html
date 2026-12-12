@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>wasmchart playground: element</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <p><a href="/">playground</a> · the <code>&lt;wasm-chart&gt;</code> element (WART-42), release build of <code>@wasmchart/canvas</code>. Manual demo; run <code>pnpm build</code> first.</p>
+    <button id="reseed" type="button">New data</button>
+    <button id="retitle" type="button">Toggle title</button>
+    <p id="status"></p>
+    <wasm-chart id="chart" style="height: 320px"></wasm-chart>
+    <script type="module" src="/src/element.ts"></script>
+  </body>
+</html>

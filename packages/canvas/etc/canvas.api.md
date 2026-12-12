@@ -31,6 +31,7 @@ export interface Chart<S extends ChartSpec = ChartSpec> {
     on(event: 'hover' | 'click', fn: (e: ChartPointerEvent) => void): () => void;
     // (undocumented)
     on(event: 'leave', fn: (e: ChartLeaveEvent) => void): () => void;
+    resize(): void;
     setData(seriesId: string, columns: DataInput): void;
     toSVG(): string;
     update(partial: DeepPartial<S>): void;
@@ -128,6 +129,9 @@ export function defineChart<T extends string>(type: T, getBuild: (wasm: WasmExpo
 }): ChartDef<T>;
 
 // @public
+export const defineElement: (name?: string) => void;
+
+// @public
 export const histogram: ChartDef<"histogram">;
 
 // @public
@@ -204,6 +208,31 @@ export type ThemeName = "light" | "dark";
 
 // @public
 export const VERSION = "0.0.0";
+
+// @public
+export interface WasmChartElement extends HTMLElement {
+    // (undocumented)
+    addEventListener<K extends keyof WasmChartEventMap>(type: K, listener: (ev: WasmChartEventMap[K]) => void, options?: boolean | AddEventListenerOptions): void;
+    // (undocumented)
+    addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+    readonly chart: Chart | null;
+    data: Record<string, DataInput> | null;
+    // (undocumented)
+    removeEventListener<K extends keyof WasmChartEventMap>(type: K, listener: (ev: WasmChartEventMap[K]) => void, options?: boolean | EventListenerOptions): void;
+    // (undocumented)
+    removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    spec: ChartSpec | null;
+}
+
+// @public
+export interface WasmChartEventMap {
+    // (undocumented)
+    'chart-click': CustomEvent<ChartPointerEvent>;
+    // (undocumented)
+    'chart-hover': CustomEvent<ChartPointerEvent>;
+    // (undocumented)
+    'chart-leave': CustomEvent<ChartLeaveEvent>;
+}
 
 // (No @packageDocumentation comment for this package)
 

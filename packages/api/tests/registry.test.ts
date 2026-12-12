@@ -25,6 +25,7 @@ const spec = (s: object) => s as unknown as ChartSpec;
 function fakeHandle(calls: string[], warnings: WasmHandle['warnings'] = () => []): WasmHandle {
   return {
     set_size: () => void calls.push('set_size'),
+    resize: () => undefined,
     set_datasets: () => void calls.push('set_datasets'),
     warnings: () => {
       calls.push('warnings');

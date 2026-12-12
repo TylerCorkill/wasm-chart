@@ -172,7 +172,10 @@ async function clearLog(page: Page): Promise<void> {
 /**
  * A type change makes a new handle on the gpu package at once, which cannot make a new device,
  * and the CI runner's software WebGPU destroys its device soon after the first GPU work (WART-25
- * follow-up). The same checks run in chromium-webgl2.
+ * follow-up). WART-40's recovery does not help here: it only answers a loss the page did not
+ * cause with a reason other than "destroyed" (or one `loseDevice()` simulates), and the runner's
+ * loss says "destroyed"; a device made for a new chart takes an `await`. The same checks run in
+ * chromium-webgl2.
  */
 function skipTypeChangeOnWebGpuCi(pkg: Pkg, project: string): void {
   test.skip(pkg === 'gpu' && project === 'chromium-webgpu' && !!process.env.CI, "the CI runner's software WebGPU loses its device before a type change can make a new handle");

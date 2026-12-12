@@ -4,9 +4,11 @@ import {
   createChartFactory,
   createLoader,
   defineChart,
+  defineElementFor,
   histogram,
   isSupported,
   line,
+  recoveryState,
   register,
   registerHooks,
   VERSION,
@@ -19,8 +21,12 @@ import {
   type DeepPartial,
   type InitOptions,
   type MakeHandle,
+  type WasmChartElement,
+  type WasmChartEventMap,
 } from '@wasmchart/api';
+import { PKG_ID } from './pkg-id';
 import { wrapGpuInit } from './gpu-init';
+import { gaveUp, loseDevice, watch, whenRecoveryChanges } from './recovery';
 
 const loader = /* @__PURE__ */ wrapGpuInit(
   /* @__PURE__ */ createLoader({
@@ -44,9 +50,20 @@ export const init: (options?: InitOptions) => Promise<void> = loader.init;
 
 // The handle lives as long as its chart (`destroy` frees it, dropping the WebGPU surface). Concurrent calls share the page's one device (WART-26).
 const makeHandle: MakeHandle<typeof glue> = async (wasm, canvas) => {
-  const handle = await wasm.gpu_handle_new(canvas);
-  canvas.dataset.wasmchartBackend = handle.backend();
-  return handle;
+  for (;;) {
+    // After a give-up (WART-40) the chart stays blank and never settles; `createChart` itself returned normally.
+    if (gaveUp()) return new Promise<never>(() => undefined);
+    try {
+      const handle = await wasm.gpu_handle_new(canvas);
+      watch(wasm);
+      canvas.dataset.wasmchartBackend = handle.backend();
+      return handle;
+    } catch (err) {
+      // A chart made during a loss waits for the recovery and tries again.
+      if (recoveryState() === 'ok') throw err;
+      await whenRecoveryChanges();
+    }
+  }
 };
 
 // A type change makes its handle inside the synchronous `update`, on the device the chart's
@@ -61,13 +78,26 @@ const makeHandleSync = (wasm: typeof glue, canvas: HTMLCanvasElement) => {
  * Creates a chart in `el`: appends a canvas sized to `el` and draws once the engine is
  * loaded. The chart type must have been passed to `register()`, or this throws a
  * `ChartSpecError`. Returns at once; load, build and draw errors are reported with
- * `console.error`.
+ * `console.error`. The chart fills the content box of `el` and follows it (and the device
+ * pixel ratio) as it changes; `el` needs a definite size and no padding.
  */
 export const createChart: (el: HTMLElement, spec: ChartSpec) => Chart = /* @__PURE__ */ createChartFactory({
   loader,
   makeHandle,
   makeHandleSync,
+  // `chart[Symbol.for('wasmchart.test')].loseDevice()` (X7, WART-40); not in the `.d.ts`.
+  testHooks: { loseDevice },
 });
+
+/**
+ * Defines the `<wasm-chart>` element (default tag `wasm-chart`) so a page can draw charts with a
+ * tag: set `el.spec` (and `el.data`) as JS properties. Importing `@wasmchart/gpu/element` does
+ * this for the default name. Does nothing on a server. If the name is already taken by another
+ * wasmchart package or library, it logs warning W060 and skips; pass another name to register
+ * under a different tag: `defineElement('my-chart')`. A warning printed while the entry is
+ * imported cannot be silenced with `init({ warnings: false })`: define under another name instead.
+ */
+export const defineElement = (name?: string): void => defineElementFor({ pkg: PKG_ID, createChart }, name);
 
 export {
   ChartSpecError,
@@ -84,6 +114,8 @@ export {
   type DataInput,
   type DeepPartial,
   type InitOptions,
+  type WasmChartElement,
+  type WasmChartEventMap,
 };
 
 export type {

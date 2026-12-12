@@ -9,7 +9,10 @@ export type WasmExports = Glue & Record<string, any>;
 
 /** The wasm-side chart handle (`Handle` in the glue). */
 export interface WasmHandle {
+  /** Sets the CSS size and DPR of a fresh handle (first build, deferred build, type change). */
   set_size(cssW: number, cssH: number, dpr: number): void;
+  /** Lays the built chart out again at a new CSS size and DPR (stages 6 and 7); `render()` draws it. */
+  resize(cssW: number, cssH: number, dpr: number): void;
   /** Takes ownership of the datasets (from `ingest`). */
   set_datasets(sets: { free(): void }[]): void;
   /** Offers `ds` as the dataset of `slot`; it takes effect with the next successful `apply_spec`. Takes ownership. */
@@ -28,6 +31,8 @@ export interface WasmHandle {
   render(): void;
   /** The renderer a gpu handle resolved, `'webgpu'` or `'webgl2'`. A canvas handle has no such method. */
   backend?(): string;
+  /** Moves a gpu handle onto the page's new device after a loss (WART-40). A canvas handle has no such method. */
+  gpu_rebind?(): void;
   /** The built chart as an SVG document. */
   to_svg(): string;
   /** What the pointer at (`x`, `y`), canvas-relative CSS px, is over: `null` for nothing (WART-38). */

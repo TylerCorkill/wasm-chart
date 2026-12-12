@@ -3,12 +3,13 @@
   "version": "0.0.0",
   "type": "module",
   "license": "MIT OR Apache-2.0",
-  "files": ["dist"],
+  "files": ["dist", "auto.js"],
   "sideEffects": ["./dist/element.js", "./dist/auto.js"],
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
     "./element": { "types": "./dist/element.d.ts", "import": "./dist/element.js" },
     "./auto": { "types": "./dist/auto.d.ts", "import": "./dist/auto.js" },
+    "./auto.js": { "types": "./dist/auto.d.ts", "import": "./auto.js" },
     "./canvas.wasm": "./dist/canvas.wasm",
     "./package.json": "./package.json"
   },

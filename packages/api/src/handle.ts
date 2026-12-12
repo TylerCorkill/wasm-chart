@@ -5,11 +5,14 @@ import { ingest, type DataSetHandle, type GlueExports } from './data/ingest';
 import { planSlots } from './data/slots';
 import type { ChartDef, WasmExports, WasmHandle } from './define-chart';
 import { ChartSpecError } from './errors';
-import { createEvents, type ChartLeaveEvent, type ChartPointerEvent } from './events';
+import { clearHover, createEvents, type ChartLeaveEvent, type ChartPointerEvent } from './events';
+import { cancelPending, hasPending, scheduleFrame } from './frame';
 import type { ChartSpec } from './generated/spec';
 import { hooks } from './hooks';
 import type { Loader } from './loader';
+import { recoveryState, trackChart } from './recovery';
 import { getChart } from './registry';
+import { clampDpr, currentDpr, measure, subscribe } from './resize';
 import { firstAffectedStage, isPlainObject, mergeSpec, Stage, type EntryStage } from './spec-diff';
 import { warn } from './warn';
 
@@ -44,6 +47,15 @@ export interface Chart<S extends ChartSpec = ChartSpec> {
    */
   destroy(): void;
   /**
+   * Measures the container again and redraws synchronously, even if its size has not changed.
+   * The chart does this by itself when the container or the device pixel ratio changes; call it
+   * where no resize is reported. The container needs a definite size and no padding or border
+   * (labels and tooltip line up with the content box only without padding). A container of
+   * zero width or height is left alone. Before the chart is built it only notes the size.
+   * @throws Error after `destroy()`
+   */
+  resize(): void;
+  /**
    * The chart as an SVG document string, at its current CSS size (the device pixel ratio does
    * not matter). It shows the chart as last changed, even if the next redraw is still pending.
    * A chart with no size gives an empty `<svg width="0" height="0">`. Both packages give the
@@ -55,7 +67,8 @@ export interface Chart<S extends ChartSpec = ChartSpec> {
   /**
    * What draws this chart: `'canvas2d'` for `@wasmchart/canvas`; `'webgpu'` or `'webgl2'` for
    * `@wasmchart/gpu`, chosen once per page. `null` until the renderer is known, and when the
-   * GPU could not be acquired.
+   * GPU could not be acquired. It never changes after a GPU loss: charts are redrawn on the
+   * same backend, or stay blank when it cannot be recovered.
    */
   readonly backend: Backend | null;
   /**
@@ -96,6 +109,8 @@ export interface HandleConfig {
   makeHandle: (wasm: WasmExports, canvas: HTMLCanvasElement) => WasmHandle | Promise<WasmHandle>;
   /** Makes a handle without waiting, for a type change; defaults to `makeHandle` when that is synchronous. */
   makeHandleSync?: (wasm: WasmExports, canvas: HTMLCanvasElement) => WasmHandle;
+  /** Extra functions for the test hook (X7), e.g. the gpu package's `loseDevice`. */
+  testHooks?: Record<string, () => void>;
 }
 
 const DESTROYED = 'wasmchart: chart has been destroyed';
@@ -134,12 +149,10 @@ export function chartDefOf(spec: unknown): ChartDef {
   return def;
 }
 
-/** A canvas the way the SDK adds it: fills its container, backing store sized for `dpr`. */
-export function makeCanvas(doc: Document, cssW: number, cssH: number, dpr: number): HTMLCanvasElement {
+/** A canvas the way the SDK adds it: fills its container. The renderer sizes its backing store. */
+export function makeCanvas(doc: Document): HTMLCanvasElement {
   const canvas = doc.createElement('canvas');
   canvas.style.cssText = 'display:block; width:100%; height:100%';
-  canvas.width = Math.round(cssW * dpr);
-  canvas.height = Math.round(cssH * dpr);
   return canvas;
 }
 
@@ -179,7 +192,12 @@ export class ChartHandle {
   private destroyed = false;
   /** The first build is still to come (loading, or waiting for a size). */
   private loading = true;
-  private frame: number | undefined;
+  /** The handle exists, but the container had no size: the first build waits for one. */
+  private deferred = false;
+  /** The container's content size as last measured or observed (CSS px). */
+  private latest: { w: number; h: number };
+  /** The size and (effective) DPR of the most recent layout or build. */
+  private used = { w: 0, h: 0, dpr: 0 };
   private waiters: (() => void)[] = [];
 
   /** Cleanup run by `destroy`, last pushed first (ResizeObserver, listeners, tooltip, ...). */
@@ -194,9 +212,11 @@ export class ChartHandle {
     spec: ChartSpec,
     def: ChartDef,
     canvas: HTMLCanvasElement,
-    /** The CSS size and DPR the chart was created with (WART-37 replaces them with `measure()`). */
-    private readonly size: { cssW: number; cssH: number; dpr: number },
+    /** The element the canvas lives in; its content box is the chart's size. */
+    private readonly container: HTMLElement,
+    size: { w: number; h: number },
   ) {
+    this.latest = size;
     this.spec = spec;
     this.def = def;
     this.canvas = canvas;
@@ -217,16 +237,21 @@ export class ChartHandle {
       specDomHooks: this.specDomHooks,
       canvasHooks: this.canvasHooks,
       events,
+      frame: { paint: () => this.paint(), settle: () => this.settle() },
     };
     const test = {
       counters: (): unknown => this.counters(),
       whenRendered: (): Promise<void> => this.whenRendered(),
       svg: (): string => this.svg(),
+      ...cfg.testHooks,
     };
+    // Redrawn by the page's GPU recovery (WART-40) until destroyed.
+    this.disposers.push(trackChart({ recover: () => this.recover() }));
     const chart: Chart = {
       update: (partial) => this.update(partial),
       setData: (seriesId, columns) => this.setData(seriesId, columns),
       destroy: () => this.destroy(),
+      resize: () => this.resize(),
       on: ((event: string, fn: (e: never) => void) => events.on(event, fn)) as Chart['on'],
       toSVG: () => this.toSVG(),
       get backend() {
@@ -240,6 +265,15 @@ export class ChartHandle {
 
   /** Loads the engine, makes the handle and builds the chart; errors go to `console.error`. */
   start(): void {
+    this.disposers.push(
+      subscribe(this.container, {
+        onSize: (w, h) => {
+          this.latest = { w, h };
+          this.changed();
+        },
+        onDpr: () => this.changed(),
+      }),
+    );
     this.run()
       .catch(report)
       .finally(() => {
@@ -260,14 +294,106 @@ export class ChartHandle {
     this.h = h;
     // The renderer is known now: the package learns that the device was acquired.
     if (this.backend() !== null) hooks.onAcquired();
-    h.set_size(this.size.cssW, this.size.cssH, this.size.dpr);
-    // A 0-sized chart stays blank: the engine is loaded, nothing is built or drawn (resize: WART-37).
-    if (this.canvas.width === 0 || this.canvas.height === 0) return;
+    // The size to build at is the latest one measured or observed while the engine loaded.
+    if (!this.usable()) {
+      // A chart with no size stays blank until it gets one (`changed`, `resize`).
+      this.deferred = true;
+      h.set_size(0, 0, clampDpr(0, 0, currentDpr()));
+      return;
+    }
+    this.buildFirst();
+  }
+
+  /** The latest size is a real one. */
+  private usable(): boolean {
+    return this.latest.w > 0 && this.latest.h > 0;
+  }
+
+  /** Sizes the handle for the latest size and builds and draws the stored spec on it. */
+  private buildFirst(): void {
+    const { w, h } = this.latest;
+    const dpr = this.effectiveDpr(w, h);
+    this.h!.set_size(w, h, dpr);
+    this.used = { w, h, dpr };
+    this.deferred = false;
     try {
       this.firstBuild();
     } catch (err) {
       this.failed = true;
       throw err;
+    }
+  }
+
+  /** The DPR a chart of this size uses now; prints W090 when it is lowered. */
+  private effectiveDpr(w: number, h: number): number {
+    const raw = currentDpr();
+    const dpr = clampDpr(w, h, raw);
+    if (dpr < raw) {
+      const n = (x: number): string => Number(x.toFixed(2)).toString();
+      warn(this.chart, {
+        code: 'W090',
+        path: '',
+        message: `chart is ${Math.round(w)}×${Math.round(h)} CSS px; device pixel ratio lowered from ${n(raw)} to ${n(dpr)} to stay under 8192 px per side`,
+      });
+    }
+    return dpr;
+  }
+
+  /** Whether the latest size or the DPR now differs from what the last layout used. */
+  private differs(): boolean {
+    if (!this.usable()) return false;
+    if (this.deferred) return true;
+    const { w, h } = this.latest;
+    return w !== this.used.w || h !== this.used.h || clampDpr(w, h, currentDpr()) !== this.used.dpr;
+  }
+
+  /** The observer or the DPR listener reported a change: one frame lays the chart out again if needed. */
+  private changed(): void {
+    if (this.destroyed || this.failed || (!this.built && !this.deferred)) return;
+    if (this.differs() || hasPending(this.chart)) scheduleFrame(this.chart, () => this.relayout(false));
+  }
+
+  /**
+   * Stages 6 to 8 for the latest size. Returns whether something needs painting: `false` when
+   * nothing differs, the size is empty, or the first build has just drawn.
+   */
+  private relayout(force: boolean): boolean {
+    if (this.destroyed || this.h === undefined || !this.usable()) return false;
+    if (!force && !this.differs()) return false;
+    if (!this.built) {
+      if (!this.deferred) return false;
+      try {
+        this.buildFirst();
+      } catch (err) {
+        report(err);
+      }
+      return false;
+    }
+    const { w, h } = this.latest;
+    const dpr = this.effectiveDpr(w, h);
+    this.h.resize(w, h, dpr);
+    this.used = { w, h, dpr };
+    clearHover(this.chart);
+    return true;
+  }
+
+  private resize(): void {
+    this.guard();
+    this.latest = measure(this.container);
+    // No handle yet: the size is kept for the first build, and nothing is laid out.
+    if (this.h === undefined || (!this.built && !this.deferred) || !this.usable()) return;
+    cancelPending(this.chart);
+    if (this.relayout(true)) this.paint();
+    this.settle();
+  }
+
+  private paint(): void {
+    // During a GPU loss the chart stays dirty: the recovery draws its latest scene once (WART-40).
+    if (this.destroyed || this.h === undefined || recoveryState() !== 'ok') return;
+    try {
+      this.h.render();
+    } catch (err) {
+      report(err);
     }
   }
 
@@ -290,7 +416,8 @@ export class ChartHandle {
     this.slots = this.buildOn(h, this.spec, this.def);
     this.built = true;
     this.drainWarnings();
-    h.render();
+    // While the page recovers from a GPU loss the recovery draws it.
+    if (recoveryState() === 'ok') h.render();
   }
 
   /** Ingests the data of `spec`, builds it on `h` and returns the slot table. Frees what it made on failure. */
@@ -421,8 +548,11 @@ export class ChartHandle {
   private rebuild(next: ChartSpec, def: ChartDef): void {
     const wasm = this.wasm!;
     const old = this.canvas;
-    const { cssW, cssH, dpr } = this.size;
-    const fresh = makeCanvas(old.ownerDocument, cssW, cssH, dpr);
+    // The container as it is now; with no size at the moment, the size of the last layout.
+    const now = measure(this.container);
+    const { w: cssW, h: cssH } = now.w > 0 && now.h > 0 ? now : this.used;
+    const dpr = this.effectiveDpr(cssW, cssH);
+    const fresh = makeCanvas(old.ownerDocument);
     const make = this.cfg.makeHandleSync ?? this.cfg.makeHandle;
     let h: WasmHandle | undefined;
     let slots: (unknown | null)[];
@@ -439,9 +569,11 @@ export class ChartHandle {
     // Success: swap the canvases, retire the old handle's frame and handle, keep the new ones.
     old.parentNode?.insertBefore(fresh, old);
     old.remove();
-    this.cancelFrame();
+    cancelPending(this.chart);
     this.h?.free();
     this.h = h;
+    this.latest = { w: cssW, h: cssH };
+    this.used = { w: cssW, h: cssH, dpr };
     this.canvas = fresh;
     this.slots = slots;
     this.spec = next;
@@ -469,32 +601,34 @@ export class ChartHandle {
 
   /** Stage 8 for everything this task changed: one render on the next animation frame. */
   private scheduleRender(): void {
-    if (this.destroyed || this.frame !== undefined) return;
-    this.frame = requestAnimationFrame(() => {
-      this.frame = undefined;
-      if (!this.destroyed && this.h !== undefined) {
-        try {
-          this.h.render();
-        } catch (err) {
-          report(err);
-        }
-      }
-      this.settle();
-    });
-  }
-
-  private cancelFrame(): void {
-    if (this.frame !== undefined) cancelAnimationFrame(this.frame);
-    this.frame = undefined;
+    if (!this.destroyed) scheduleFrame(this.chart);
   }
 
   /** Resolves the `whenRendered` promises when nothing is pending. */
   private settle(): void {
     if (this.loading && !this.destroyed) return;
-    if (this.frame !== undefined) return;
+    if (hasPending(this.chart)) return;
+    // Nothing is rendered while the GPU is lost; after a give-up this never resolves (WART-40).
+    if (recoveryState() !== 'ok' && !this.destroyed) return;
     const waiting = this.waiters;
     this.waiters = [];
     for (const resolve of waiting) resolve();
+  }
+
+  /** After the page's GPU recovered: moves to the new device and draws the built scene once. */
+  private recover(): void {
+    const h = this.h;
+    if (this.destroyed || h === undefined) return;
+    try {
+      h.gpu_rebind?.();
+      if (this.built) {
+        cancelPending(this.chart);
+        h.render();
+      }
+    } catch (err) {
+      report(err);
+    }
+    this.settle();
   }
 
   private destroy(): void {
@@ -507,7 +641,7 @@ export class ChartHandle {
         report(err);
       }
     }
-    this.cancelFrame();
+    cancelPending(this.chart);
     try {
       this.h?.free();
     } catch (err) {
@@ -532,7 +666,9 @@ export class ChartHandle {
   }
 
   private whenRendered(): Promise<void> {
-    if (this.destroyed || (!this.loading && this.frame === undefined)) return Promise.resolve();
+    if (this.destroyed || (!this.loading && !hasPending(this.chart) && recoveryState() === 'ok')) {
+      return Promise.resolve();
+    }
     return new Promise((resolve) => this.waiters.push(resolve));
   }
 

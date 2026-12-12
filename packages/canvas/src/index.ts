@@ -5,6 +5,7 @@ import {
   createInit,
   createLoader,
   defineChart,
+  defineElementFor,
   histogram,
   isSupported,
   line,
@@ -22,7 +23,10 @@ import {
   type DeepPartial,
   type InitOptions,
   type MakeHandle,
+  type WasmChartElement,
+  type WasmChartEventMap,
 } from '@wasmchart/api';
+import { PKG_ID } from './pkg-id';
 
 const loader = /* @__PURE__ */ createLoader({
   defaultWasmUrl: () => new URL('./canvas.wasm', import.meta.url),
@@ -53,12 +57,23 @@ const makeHandle: MakeHandle<typeof glue> = (wasm, canvas) => new wasm.Handle(ca
  * Creates a chart in `el`: appends a canvas sized to `el` and draws once the engine is
  * loaded. The chart type must have been passed to `register()`, or this throws a
  * `ChartSpecError`. Returns at once; load, build and draw errors are reported with
- * `console.error`.
+ * `console.error`. The chart fills the content box of `el` and follows it (and the device
+ * pixel ratio) as it changes; `el` needs a definite size and no padding.
  */
 export const createChart: (el: HTMLElement, spec: ChartSpec) => Chart = /* @__PURE__ */ createChartFactory({
   loader,
   makeHandle,
 });
+
+/**
+ * Defines the `<wasm-chart>` element (default tag `wasm-chart`) so a page can draw charts with a
+ * tag: set `el.spec` (and `el.data`) as JS properties. Importing `@wasmchart/canvas/element` does
+ * this for the default name. Does nothing on a server. If the name is already taken by another
+ * wasmchart package or library, it logs warning W060 and skips; pass another name to register
+ * under a different tag: `defineElement('my-chart')`. A warning printed while the entry is
+ * imported cannot be silenced with `init({ warnings: false })`: define under another name instead.
+ */
+export const defineElement = (name?: string): void => defineElementFor({ pkg: PKG_ID, createChart }, name);
 
 export {
   ChartSpecError,
@@ -75,6 +90,8 @@ export {
   type DataInput,
   type DeepPartial,
   type InitOptions,
+  type WasmChartElement,
+  type WasmChartEventMap,
 };
 
 export type {
