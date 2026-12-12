@@ -1,0 +1,457 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// GPU renderer (WART-24), package `gpu` with backend preference 'auto' (so the backend follows the
+// Playwright project, T1), through `fixture_render_gpu` of gpu.test.wasm on the X15 fixture page.
+// Run `pnpm build:wasm:test` first.
+const PAGE = process.env.FIXTURE_PAGE ?? 'http://localhost:4174/';
+const AXIS = '#8c959f';
+const GRID = '#e6e8eb';
+const WHITE = [255, 255, 255, 255];
+
+interface Pt {
+  x: number;
+  y: number;
+}
+interface Rgba {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+interface Mark {
+  kind: string;
+  a?: Pt;
+  b?: Pt;
+  at?: Pt;
+  stroke?: { color: Rgba; width: number } | null;
+  style?: { fill: Rgba; stroke: unknown };
+}
+interface Scene {
+  size: { w: number; h: number };
+  background: Rgba;
+  marks: Mark[];
+}
+interface Stats {
+  drawCalls: number;
+  instances: number;
+  backend: 'webgpu' | 'webgl2';
+}
+
+const hex = (c: Rgba) => `#${[c.r, c.g, c.b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+const hexToRgba = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(255);
+const rgba = (c: Rgba) => [c.r, c.g, c.b, c.a];
+
+type Glue = {
+  fixture_render_gpu: (canvas: HTMLCanvasElement, json: string, w: number, h: number, dpr: number) => Promise<void>;
+  fixture_gpu_stats: () => Stats | null;
+  set_gpu_backend_pref: (pref: string) => void;
+};
+
+/** Opens a fresh fixture page and loads gpu.test.wasm. `pref` is stored before anything renders. */
+async function open(page: Page, pref?: string): Promise<void> {
+  await page.goto(PAGE);
+  await page.waitForFunction(() => 'fixturePage' in window);
+  await page.evaluate(async (pref) => {
+    const glue = await import(/* @vite-ignore */ '/packages/conformance/wasm/gpu.test.js');
+    await glue.default({ module_or_path: '/packages/conformance/wasm/gpu.test.wasm' });
+    if (pref) glue.set_gpu_backend_pref(pref);
+    (window as unknown as { glue: typeof glue }).glue = glue;
+  }, pref);
+}
+
+async function fixture(page: Page, name: string): Promise<{ json: string; scene: Scene }> {
+  const json = await page.evaluate(async (name) => (await fetch(`/tests/fixtures/${name}.scene.json`)).text(), name);
+  return { json, scene: JSON.parse(json) as Scene };
+}
+
+/**
+ * Renders `json` onto a new canvas of `w` x `h` CSS px at the page's DPR. In the same task the GPU
+ * canvas is drawn into a 2D canvas (`#read`), which `pixel` and `column` then read.
+ */
+async function render(page: Page, json: string, w = 640, h = 400): Promise<{ backing: number[]; stats: Stats }> {
+  return page.evaluate(
+    async ({ json, w, h }) => {
+      const glue = (window as unknown as { glue: Glue }).glue;
+      const canvas = document.createElement('canvas');
+      canvas.id = 'c';
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      document.body.append(canvas);
+      await glue.fixture_render_gpu(canvas, json, w, h, window.devicePixelRatio);
+      const read = document.createElement('canvas');
+      read.id = 'read';
+      read.width = canvas.width;
+      read.height = canvas.height;
+      read.getContext('2d')!.drawImage(canvas, 0, 0);
+      read.style.display = 'none';
+      document.body.append(read);
+      return { backing: [canvas.width, canvas.height], stats: glue.fixture_gpu_stats()! };
+    },
+    { json, w, h },
+  );
+}
+
+async function pixel(page: Page, x: number, y: number): Promise<number[]> {
+  return page.evaluate(
+    ({ x, y }) => {
+      const c = document.getElementById('read') as HTMLCanvasElement;
+      return [...c.getContext('2d')!.getImageData(x, y, 1, 1).data];
+    },
+    { x, y },
+  );
+}
+
+async function column(page: Page, x: number): Promise<number[][]> {
+  return page.evaluate((x) => {
+    const c = document.getElementById('read') as HTMLCanvasElement;
+    const d = c.getContext('2d')!.getImageData(x, 0, 1, c.height).data;
+    const out: number[][] = [];
+    for (let i = 0; i < d.length; i += 4) out.push([d[i], d[i + 1], d[i + 2], d[i + 3]]);
+    return out;
+  }, x);
+}
+
+/** Same-kind runs the renderer should draw: text skipped, Path and Line share the segment pipeline. */
+function runs(scene: Scene): number {
+  const pipeline = (m: Mark) => (m.kind === 'path' || m.kind === 'line' ? 'segment' : m.kind);
+  let n = 0;
+  let prev = '';
+  for (const m of scene.marks) {
+    if (m.kind === 'text') continue;
+    const k = pipeline(m);
+    if (k !== prev) n++;
+    prev = k;
+  }
+  return n;
+}
+
+const WHITE_RGBA = { r: 255, g: 255, b: 255, a: 255 };
+const BLUE = { r: 0, g: 114, b: 178, a: 255 };
+const EMPTY_STROKE = { dash: null, join: 'miter', cap: 'butt', snap: false };
+
+function sceneOf(marks: unknown[], background = WHITE_RGBA): string {
+  return JSON.stringify({ size: { w: 640, h: 400 }, background, marks });
+}
+type Line = { a: Pt; b: Pt };
+function lines(scene: Scene, color: string): Line[] {
+  return scene.marks
+    .filter((m) => m.kind === 'line' && m.stroke && hex(m.stroke.color) === color)
+    .map((m) => ({ a: m.a!, b: m.b! }));
+}
+
+/** First device row of a snapped line of CSS width 1 at CSS `y`, and its device height. */
+function band(y: number, dpr: number): { top: number; rows: number } {
+  const rows = Math.max(1, Math.round(dpr));
+  const d = y * dpr;
+  const top = rows % 2 === 1 ? Math.floor(d) - (rows - 1) / 2 : Math.round(d) - rows / 2;
+  return { top, rows };
+}
+
+test.describe('batching and stats', () => {
+  test.use({ deviceScaleFactor: 1 });
+
+  test('empty-axes draws in at most one call per same-kind run', async ({ page }, testInfo) => {
+    await open(page);
+    const { json, scene } = await fixture(page, 'empty-axes');
+    const { stats } = await render(page, json);
+    testInfo.annotations.push({ type: 'backend', description: stats.backend });
+    expect(runs(scene)).toBe(1);
+    expect(stats.drawCalls).toBeGreaterThan(0);
+    expect(stats.drawCalls).toBeLessThanOrEqual(runs(scene));
+    expect(stats.instances).toBe(scene.marks.filter((m) => m.kind === 'line').length);
+  });
+
+  test('100,000 consecutive Rects are one draw call', async ({ page }) => {
+    await open(page);
+    const marks = [];
+    for (let i = 0; i < 100_000; i++) {
+      const x = (i % 400) * 1.5;
+      const y = Math.floor(i / 400) * 1.5;
+      marks.push({ kind: 'rect', rect: { x, y, w: 1, h: 1 }, fill: { color: { r: i % 256, g: 80, b: 160, a: 255 } } });
+    }
+    const { stats } = await render(page, sceneOf(marks));
+    expect(stats.drawCalls).toBe(1);
+    expect(stats.instances).toBe(100_000);
+  });
+
+  test('10,000 consecutive Points are one draw call', async ({ page }) => {
+    await open(page);
+    const marks = [];
+    for (let i = 0; i < 10_000; i++) {
+      marks.push({
+        kind: 'point',
+        at: { x: 5 + (i % 100) * 6, y: 5 + Math.floor(i / 100) * 3.5 },
+        radius: 2,
+        style: { fill: { r: 200, g: i % 256, b: 40, a: 255 }, stroke: null },
+      });
+    }
+    const { stats } = await render(page, sceneOf(marks));
+    expect(stats.drawCalls).toBe(1);
+    expect(stats.instances).toBe(10_000);
+  });
+
+  test('alternating kinds keep draw order and one draw per run', async ({ page }) => {
+    await open(page);
+    // A red rect, then a blue Line across it, then a green Point on top of both.
+    const marks = [
+      { kind: 'rect', rect: { x: 10, y: 10, w: 100, h: 100 }, fill: { color: { r: 255, g: 0, b: 0, a: 255 } } },
+      { kind: 'line', a: { x: 0, y: 60 }, b: { x: 200, y: 60 }, stroke: { color: BLUE, width: 20, ...EMPTY_STROKE } },
+      {
+        kind: 'point',
+        at: { x: 60, y: 60 },
+        radius: 8,
+        style: { fill: { r: 0, g: 200, b: 0, a: 255 }, stroke: null },
+      },
+      { kind: 'rect', rect: { x: 300, y: 10, w: 20, h: 20 }, fill: { color: { r: 1, g: 2, b: 3, a: 255 } } },
+    ];
+    const { stats } = await render(page, sceneOf(marks));
+    expect(stats.drawCalls).toBe(4);
+    expect(stats.instances).toBe(4);
+    expect(await pixel(page, 20, 20)).toEqual([255, 0, 0, 255]);
+    expect(await pixel(page, 20, 60)).toEqual(rgba(BLUE));
+    expect(await pixel(page, 60, 60)).toEqual([0, 200, 0, 255]);
+    expect(await pixel(page, 310, 20)).toEqual([1, 2, 3, 255]);
+    expect(await pixel(page, 500, 300)).toEqual(WHITE);
+  });
+});
+
+for (const dpr of [1, 1.5, 2, 3]) {
+  test.describe(`DPR ${dpr}`, () => {
+    test.use({ deviceScaleFactor: dpr });
+
+    test('backing size is round(css * dpr) and the background is exact', async ({ page }) => {
+      await open(page);
+      const bg = { r: 12, g: 34, b: 56, a: 255 };
+      const marks = [
+        { kind: 'rect', rect: { x: 100, y: 100, w: 50, h: 50 }, fill: { color: { r: 200, g: 10, b: 10, a: 255 } } },
+      ];
+      const { backing } = await render(page, sceneOf(marks, bg), 321, 123);
+      expect(backing).toEqual([Math.round(321 * dpr), Math.round(123 * dpr)]);
+      expect(await pixel(page, 1, 1)).toEqual(rgba(bg));
+    });
+
+    test('empty-axes: axis and gridline are crisp and the background is scene.background', async ({ page }) => {
+      await open(page);
+      const { json, scene } = await fixture(page, 'empty-axes');
+      const { backing } = await render(page, json);
+      expect(backing).toEqual([Math.round(640 * dpr), Math.round(400 * dpr)]);
+      expect(await pixel(page, 1, 1)).toEqual(rgba(scene.background));
+
+      const axes = lines(scene, AXIS);
+      const horizontal = axes.filter((l) => l.a.y === l.b.y && l.a.x !== l.b.x);
+      const axis = horizontal.reduce((best, l) => (l.a.y > best.a.y ? l : best));
+      const grid = lines(scene, GRID)
+        .filter((l) => l.a.y === l.b.y)
+        .sort((p, q) => p.a.y - q.a.y);
+      const middle = grid[Math.floor(grid.length / 2)];
+      const ticks = axes
+        .filter((l) => l.a.x === l.b.x && Math.min(l.a.y, l.b.y) === axis.a.y)
+        .sort((p, q) => p.a.x - q.a.x);
+      const sampleX = (ticks[0].a.x + ticks[1].a.x) / 2;
+      const col = await column(page, Math.floor(sampleX * dpr));
+      for (const [line, color] of [
+        [axis, AXIS],
+        [middle, GRID],
+      ] as const) {
+        const { top, rows } = band(line.a.y, dpr);
+        for (let r = top; r < top + rows; r++) expect(col[r], `${color} row ${r}`).toEqual(hexToRgba(color));
+        expect(col[top - 1], `above ${color}`).toEqual(WHITE);
+        expect(col[top + rows], `below ${color}`).toEqual(WHITE);
+      }
+    });
+  });
+}
+
+test.describe('marks and robustness', () => {
+  test.use({ deviceScaleFactor: 1 });
+
+  test('all-marks renders and the first Point has its fill at the centre', async ({ page }) => {
+    await open(page);
+    const { json, scene } = await fixture(page, 'all-marks');
+    await render(page, json, 340, 360);
+    const point = scene.marks.find((m) => m.kind === 'point')!;
+    expect(point.style!.fill.a).toBe(255);
+    const f = point.style!.fill;
+    expect(await pixel(page, Math.round(point.at!.x), Math.round(point.at!.y))).toEqual([f.r, f.g, f.b, f.a]);
+  });
+
+  test('a half-transparent Rect blends over the background', async ({ page }) => {
+    await open(page);
+    const marks = [
+      { kind: 'rect', rect: { x: 0, y: 0, w: 50, h: 50 }, fill: { color: { r: 0, g: 0, b: 0, a: 128 } } },
+    ];
+    await render(page, sceneOf(marks), 100, 100);
+    // Canvas2D gives 255 - 255 * 128 / 255 = 127 here; allow one level for backends that round differently.
+    const [r, g, b, a] = await pixel(page, 10, 10);
+    for (const v of [r, g, b]) expect(Math.abs(v - 127)).toBeLessThanOrEqual(1);
+    expect(a).toBe(255);
+  });
+
+  test('a Point with a stroke draws the stroke band and the fill inside it', async ({ page }) => {
+    await open(page);
+    const marks = [
+      {
+        kind: 'point',
+        at: { x: 50, y: 50 },
+        radius: 20,
+        style: { fill: { r: 255, g: 0, b: 0, a: 255 }, stroke: { color: BLUE, width: 6, ...EMPTY_STROKE } },
+      },
+    ];
+    await render(page, sceneOf(marks), 100, 100);
+    expect(await pixel(page, 50, 50)).toEqual([255, 0, 0, 255]);
+    expect(await pixel(page, 70, 50)).toEqual(rgba(BLUE)); // d = 20.5 from the centre, inside the band
+    expect(await pixel(page, 80, 50)).toEqual(WHITE);
+  });
+
+  test('size 0x0 and NaN dpr throw nothing and draw nothing', async ({ page }) => {
+    await open(page);
+    const { json } = await fixture(page, 'empty-axes');
+    const result = await page.evaluate(async (json) => {
+      const glue = (window as unknown as { glue: Glue }).glue;
+      const out: { error: string | null; stats: Stats | null }[] = [];
+      for (const [w, h, dpr] of [
+        [0, 0, 1],
+        [640, 400, Number.NaN],
+        [Number.NaN, 400, 1],
+      ]) {
+        const canvas = document.createElement('canvas');
+        document.body.append(canvas);
+        let error: string | null = null;
+        try {
+          await glue.fixture_render_gpu(canvas, json, w, h, dpr);
+        } catch (e) {
+          error = String(e);
+        }
+        out.push({ error, stats: glue.fixture_gpu_stats() });
+      }
+      return out;
+    }, json);
+    for (const r of result) {
+      expect(r.error).toBeNull();
+      expect(r.stats).toMatchObject({ drawCalls: 0, instances: 0 });
+    }
+  });
+
+  test('rendering again on the same canvas reuses the renderer and resizes', async ({ page }) => {
+    await open(page);
+    const { json } = await fixture(page, 'empty-axes');
+    const result = await page.evaluate(async (json) => {
+      const glue = (window as unknown as { glue: Glue }).glue;
+      const canvas = document.createElement('canvas');
+      document.body.append(canvas);
+      await glue.fixture_render_gpu(canvas, json, 640, 400, 1);
+      const first = glue.fixture_gpu_stats()!;
+      await glue.fixture_render_gpu(canvas, json, 320, 200, 1);
+      return { first, second: glue.fixture_gpu_stats()!, size: [canvas.width, canvas.height] };
+    }, json);
+    expect(result.second.drawCalls).toBe(result.first.drawCalls);
+    expect(result.size).toEqual([320, 200]);
+  });
+
+  test('invalid scene JSON rejects', async ({ page }) => {
+    await open(page);
+    const err = await page.evaluate(async () => {
+      const glue = (window as unknown as { glue: Glue }).glue;
+      try {
+        await glue.fixture_render_gpu(document.createElement('canvas'), '', 10, 10, 1);
+        return null;
+      } catch (e) {
+        return String(e);
+      }
+    });
+    expect(err).not.toBeNull();
+  });
+
+  test('a Path of 1,000,000 points renders', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await open(page);
+    const result = await page.evaluate(async () => {
+      const { Gen } = await import(/* @vite-ignore */ '/tests/fixtures/gen.ts');
+      const g = new Gen(42);
+      const n = 1_000_000;
+      const k = (2 * Math.PI * 20) / 640;
+      const pts: { x: number; y: number }[] = new Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = (i / (n - 1)) * 640;
+        pts[i] = { x, y: 200 + 150 * Math.sin(x * k) + g.normal() };
+      }
+      const json = JSON.stringify({
+        size: { w: 640, h: 400 },
+        background: { r: 255, g: 255, b: 255, a: 255 },
+        marks: [
+          {
+            kind: 'path',
+            pts,
+            curve: 'linear',
+            stroke: { color: { r: 0, g: 114, b: 178, a: 255 }, width: 1, dash: null, join: 'round', cap: 'butt', snap: false },
+          },
+        ],
+      });
+      const glue = (window as unknown as { glue: Glue }).glue;
+      const canvas = document.createElement('canvas');
+      document.body.append(canvas);
+      const t0 = performance.now();
+      await glue.fixture_render_gpu(canvas, json, 640, 400, 1);
+      return { ms: performance.now() - t0, w: canvas.width, h: canvas.height, stats: glue.fixture_gpu_stats()! };
+    });
+    testInfo.annotations.push({ type: '1M-point render', description: `${Math.round(result.ms)} ms (init + parse + draw), ${result.stats.backend}` });
+    expect([result.w, result.h]).toEqual([640, 400]);
+    expect(result.stats).toMatchObject({ drawCalls: 1, instances: 999_999 });
+  });
+});
+
+test.describe('backend selection', () => {
+  test.use({ deviceScaleFactor: 1 });
+
+  /** Whether this page has a WebGPU adapter. */
+  async function hasAdapter(page: Page): Promise<boolean> {
+    return page.evaluate(async () => {
+      const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+      if (!gpu) return false;
+      try {
+        return (await gpu.requestAdapter()) != null;
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  test("'auto' picks WebGPU when there is an adapter, else WebGL2", async ({ page }, testInfo) => {
+    await open(page);
+    const adapter = await hasAdapter(page);
+    const { json } = await fixture(page, 'empty-axes');
+    const { stats } = await render(page, json);
+    testInfo.annotations.push({ type: 'backend', description: stats.backend });
+    expect(stats.backend).toBe(adapter ? 'webgpu' : 'webgl2');
+    if (testInfo.project.name === 'chromium-webgl2') expect(stats.backend).toBe('webgl2');
+  });
+
+  test("forcing 'webgpu' draws on WebGPU with an adapter and rejects with WebGpuUnavailable without", async ({ page }, testInfo) => {
+    await open(page, 'webgpu');
+    const adapter = await hasAdapter(page);
+    const { json } = await fixture(page, 'empty-axes');
+    const result = await page.evaluate(async (json) => {
+      const glue = (window as unknown as { glue: Glue }).glue;
+      try {
+        await glue.fixture_render_gpu(document.createElement('canvas'), json, 640, 400, 1);
+        return { error: null, backend: glue.fixture_gpu_stats()!.backend };
+      } catch (e) {
+        return { error: (e as Error).message, backend: null };
+      }
+    }, json);
+    if (adapter) {
+      expect(result).toEqual({ error: null, backend: 'webgpu' });
+    } else {
+      expect(result.error).toContain('WebGpuUnavailable');
+    }
+    if (testInfo.project.name === 'chromium-webgl2') expect(adapter).toBe(false);
+  });
+
+  test("forcing 'webgl2' uses WebGL2 even with a WebGPU adapter", async ({ page }) => {
+    await open(page, 'webgl2');
+    const { json, scene } = await fixture(page, 'empty-axes');
+    const { stats } = await render(page, json);
+    expect(stats.backend).toBe('webgl2');
+    expect(await pixel(page, 1, 1)).toEqual(rgba(scene.background));
+  });
+});

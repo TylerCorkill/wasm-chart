@@ -1,0 +1,525 @@
+//! GPU renderer: draws a [`Scene`](wasmchart_core::scene::Scene) through wgpu on WebGPU or, when
+//! WebGPU is missing, WebGL2.
+//!
+//! # Batching
+//!
+//! [`batch::build`] walks `scene.marks` in order and sorts each mark into one of three
+//! pipelines, so a chart costs a handful of draw calls however many marks it has:
+//!
+//! | Mark | Pipeline | Instances |
+//! |---|---|---|
+//! | `Rect` | rect | 1 |
+//! | `Path` (after `scene::flatten`) | segment | points − 1 |
+//! | `Line` | segment | 1 (snapped on the CPU when `stroke.snap`) |
+//! | `Point` | point | 1 |
+//! | `Text` | none (the DOM label layer draws it) | 0 |
+//!
+//! Marks with non-finite coordinates, a Path with fewer than 2 points, a Point with radius <= 0
+//! and strokes whose width is not a positive finite number are dropped before grouping. Each
+//! maximal run of consecutive same-pipeline marks is one `draw` call, so draw order is
+//! preserved; runs merge across dropped marks. All instances of a pipeline sit in one instance
+//! buffer (grown to the next power of two when too small and reused across frames), each run
+//! drawing its own slice of it. Instance data is split into several buffers only when it would
+//! exceed the device's `max_buffer_size`; a run that crosses such a boundary costs extra draws.
+//!
+//! # Instance layouts (little endian, colours straight RGBA8, lengths in CSS px)
+//!
+//! - [`batch::RectInstance`], 20 bytes: `x, y, w, h: f32`, `color: u32`.
+//! - [`batch::SegmentInstance`], 24 bytes: `ax, ay, bx, by, width: f32`, `color: u32`. A
+//!   butt-capped quad; joins and dashes arrive with WART-25, so dashes draw solid and Path
+//!   vertices show notches.
+//! - [`batch::PointInstance`], 24 bytes: `x, y, radius, stroke_width: f32`, `fill, stroke: u32`.
+//!   A quad of side `2 * (radius + stroke_width / 2) + 1`; the fragment shader fills inside the
+//!   radius, strokes the band `|d - radius| <= stroke_width / 2` and discards the rest. A Point
+//!   without a stroke has `stroke_width = 0` and `stroke = fill`.
+//!
+//! # Colour and anti-aliasing
+//!
+//! Canvas2D blends in sRGB space, so the surface uses a non-sRGB format (`Bgra8Unorm` or
+//! `Rgba8Unorm`) when one is offered and colours go through unchanged. With only an `*Srgb`
+//! format the shaders linearise colours (blending then differs from Canvas2D by about one level
+//! per channel). Shaders output premultiplied colour (blend `One`, `OneMinusSrcAlpha`). The pass
+//! renders to a 4x multisampled target resolved into the surface, or at 1x when the surface
+//! format has no 4x support. The background is the clear colour.
+
+pub mod batch;
+pub mod buffers;
+pub mod pipelines;
+
+/// Which backend the caller wants; the string form is what `init({ gpu: { backend } })` stores.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BackendPref {
+    /// WebGPU when an adapter is available, else WebGL2.
+    #[default]
+    Auto,
+    /// WebGPU only; creation fails with `WebGpuUnavailable` without an adapter.
+    WebGpu,
+    /// WebGL2 only.
+    WebGl2,
+}
+
+impl BackendPref {
+    /// Parses `"auto"`, `"webgpu"` or `"webgl2"`; anything else is `None`.
+    pub fn parse(s: &str) -> Option<BackendPref> {
+        match s {
+            "auto" => Some(BackendPref::Auto),
+            "webgpu" => Some(BackendPref::WebGpu),
+            "webgl2" => Some(BackendPref::WebGl2),
+            _ => None,
+        }
+    }
+}
+
+/// The backend a renderer actually uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Backend {
+    /// Browser WebGPU.
+    WebGpu,
+    /// WebGL2 through wgpu's GL backend.
+    WebGl2,
+}
+
+impl Backend {
+    /// `"webgpu"` or `"webgl2"`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Backend::WebGpu => "webgpu",
+            Backend::WebGl2 => "webgl2",
+        }
+    }
+}
+
+/// Counters of the last frame (debug aid, reset on every `render`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FrameStats {
+    /// `draw` calls (the clear pass is not counted).
+    pub draw_calls: u32,
+    /// Instances drawn, summed over pipelines.
+    pub instances: u32,
+}
+
+#[cfg(target_arch = "wasm32")]
+pub use renderer::GpuRenderer;
+
+/// The wgpu-backed renderer; browser only, because wgpu's canvas surfaces exist only on wasm32.
+#[cfg(target_arch = "wasm32")]
+mod renderer {
+    use wasm_bindgen::JsValue;
+    use wasmchart_core::scene::{Color, Scene, Size};
+    use web_sys::HtmlCanvasElement;
+    use wgpu::util::DeviceExt;
+
+    use super::batch::{self, Kind};
+    use super::buffers::GrowBuffer;
+    use super::pipelines::{Pipelines, UNIFORM_SIZE};
+    use super::{Backend, BackendPref, FrameStats};
+    use crate::{RenderError, Renderer};
+
+    const MSAA: u32 = 4;
+
+    /// Draws scenes through wgpu. One device per renderer. The canvas's CSS size is the caller's
+    /// job; `render` sets its backing store to `round(size * dpr)` on a change.
+    pub struct GpuRenderer {
+        canvas: HtmlCanvasElement,
+        // Kept alive: the surface borrows from the instance's context.
+        _instance: wgpu::Instance,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        surface: wgpu::Surface<'static>,
+        config: wgpu::SurfaceConfiguration,
+        backend: Backend,
+        linearize: bool,
+        sample_count: u32,
+        max_buffer_size: u64,
+        max_texture_dimension: u32,
+        pipelines: Pipelines,
+        uniform: wgpu::Buffer,
+        globals: wgpu::BindGroup,
+        buffers: [Vec<GrowBuffer>; 3],
+        /// Backing size the surface is configured for; `None` until the first frame.
+        configured: Option<(u32, u32)>,
+        msaa: Option<wgpu::TextureView>,
+        stats: FrameStats,
+        reported: bool,
+    }
+
+    fn device_err(e: impl std::fmt::Display) -> RenderError {
+        RenderError::Device(e.to_string())
+    }
+
+    fn adapter_backend(adapter: &wgpu::Adapter) -> Backend {
+        match adapter.get_info().backend {
+            wgpu::Backend::BrowserWebGpu => Backend::WebGpu,
+            _ => Backend::WebGl2,
+        }
+    }
+
+    fn instance(backends: wgpu::Backends) -> wgpu::Instance {
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        desc.backends = backends;
+        wgpu::Instance::new(desc)
+    }
+
+    async fn request_device(
+        adapter: &wgpu::Adapter,
+    ) -> Result<(wgpu::Device, wgpu::Queue), RenderError> {
+        let adapter_limits = adapter.limits();
+        let mut limits =
+            wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits.clone());
+        limits.max_buffer_size = adapter_limits.max_buffer_size;
+        adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                required_limits: limits,
+                ..Default::default()
+            })
+            .await
+            .map_err(device_err)
+    }
+
+    /// sRGB-encoded channel in 0..1 to linear.
+    fn to_linear(c: f64) -> f64 {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    }
+
+    /// The premultiplied clear colour for `bg`.
+    fn clear_color(bg: Color, linearize: bool) -> wgpu::Color {
+        let ch = |v: u8| {
+            let c = f64::from(v) / 255.0;
+            if linearize { to_linear(c) } else { c }
+        };
+        let a = f64::from(bg.a) / 255.0;
+        wgpu::Color {
+            r: ch(bg.r) * a,
+            g: ch(bg.g) * a,
+            b: ch(bg.b) * a,
+            a,
+        }
+    }
+
+    impl GpuRenderer {
+        /// Creates the renderer for `canvas`. The canvas must not hold another context type.
+        ///
+        /// - `Auto`: WebGPU when an adapter exists and a device can be made, else WebGL2.
+        /// - `WebGpu`: WebGPU only; `RenderError::WebGpuUnavailable` without an adapter.
+        /// - `WebGl2`: the GL backend only.
+        ///
+        /// The WebGPU adapter and device are made before the canvas gets a context, so a failed
+        /// attempt leaves the canvas free for the WebGL2 fallback.
+        pub async fn new(
+            canvas: HtmlCanvasElement,
+            pref: BackendPref,
+        ) -> Result<Self, RenderError> {
+            let webgpu = match pref {
+                BackendPref::WebGl2 => false,
+                BackendPref::WebGpu | BackendPref::Auto => {
+                    wgpu::util::is_browser_webgpu_supported().await
+                }
+            };
+            if pref == BackendPref::WebGpu && !webgpu {
+                return Err(RenderError::WebGpuUnavailable);
+            }
+            if webgpu {
+                let inst = instance(wgpu::Backends::BROWSER_WEBGPU);
+                let made = match inst
+                    .request_adapter(&wgpu::RequestAdapterOptions::default())
+                    .await
+                {
+                    Ok(adapter) => request_device(&adapter).await.map(|(d, q)| (adapter, d, q)),
+                    Err(_) if pref == BackendPref::WebGpu => {
+                        return Err(RenderError::WebGpuUnavailable);
+                    }
+                    Err(e) => Err(device_err(e)),
+                };
+                match made {
+                    Ok((adapter, device, queue)) => {
+                        let surface = inst
+                            .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
+                            .map_err(device_err)?;
+                        return Self::finish(canvas, inst, adapter, device, queue, surface);
+                    }
+                    Err(e) if pref == BackendPref::WebGpu => return Err(e),
+                    Err(_) => {}
+                }
+            }
+            let inst = instance(wgpu::Backends::GL);
+            let surface = inst
+                .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
+                .map_err(device_err)?;
+            let adapter = inst
+                .request_adapter(&wgpu::RequestAdapterOptions {
+                    compatible_surface: Some(&surface),
+                    ..Default::default()
+                })
+                .await
+                .map_err(device_err)?;
+            let (device, queue) = request_device(&adapter).await?;
+            Self::finish(canvas, inst, adapter, device, queue, surface)
+        }
+
+        fn finish(
+            canvas: HtmlCanvasElement,
+            instance: wgpu::Instance,
+            adapter: wgpu::Adapter,
+            device: wgpu::Device,
+            queue: wgpu::Queue,
+            surface: wgpu::Surface<'static>,
+        ) -> Result<Self, RenderError> {
+            let caps = surface.get_capabilities(&adapter);
+            // A non-sRGB format keeps colours unconverted, like Canvas2D.
+            let format = caps
+                .formats
+                .iter()
+                .copied()
+                .find(|f| {
+                    matches!(
+                        f,
+                        wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm
+                    )
+                })
+                .or_else(|| caps.formats.first().copied())
+                .ok_or_else(|| device_err("the surface offers no texture format"))?;
+            let linearize = format.remove_srgb_suffix() != format;
+            let mut config = surface
+                .get_default_config(&adapter, 1, 1)
+                .ok_or_else(|| device_err("the surface is not supported by the adapter"))?;
+            config.format = format;
+            config.usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+            config.view_formats = Vec::new();
+            if caps
+                .alpha_modes
+                .contains(&wgpu::CompositeAlphaMode::PreMultiplied)
+            {
+                config.alpha_mode = wgpu::CompositeAlphaMode::PreMultiplied;
+            }
+            let sample_count = if adapter
+                .get_texture_format_features(format)
+                .flags
+                .sample_count_supported(MSAA)
+            {
+                MSAA
+            } else {
+                1
+            };
+
+            let limits = device.limits();
+            let pipelines = Pipelines::new(&device, format, sample_count);
+            let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("wasmchart globals"),
+                contents: &[0u8; UNIFORM_SIZE as usize],
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            });
+            let globals = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("wasmchart globals"),
+                layout: &pipelines.globals_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                }],
+            });
+            Ok(GpuRenderer {
+                canvas,
+                backend: adapter_backend(&adapter),
+                _instance: instance,
+                device,
+                queue,
+                surface,
+                config,
+                linearize,
+                sample_count,
+                max_buffer_size: limits.max_buffer_size,
+                max_texture_dimension: limits.max_texture_dimension_2d,
+                pipelines,
+                uniform,
+                globals,
+                buffers: [Vec::new(), Vec::new(), Vec::new()],
+                configured: None,
+                msaa: None,
+                stats: FrameStats::default(),
+                reported: false,
+            })
+        }
+
+        /// The canvas this renderer draws on.
+        pub fn canvas(&self) -> &HtmlCanvasElement {
+            &self.canvas
+        }
+
+        /// The backend in use.
+        pub fn backend(&self) -> Backend {
+            self.backend
+        }
+
+        /// Samples per pixel of the colour target (4, or 1 when the format has no 4x support).
+        pub fn sample_count(&self) -> u32 {
+            self.sample_count
+        }
+
+        /// Counters of the last `render` call.
+        pub fn stats(&self) -> FrameStats {
+            self.stats
+        }
+
+        /// Logs the first post-construction failure; later ones stay silent.
+        fn report(&mut self, what: &str) {
+            if !self.reported {
+                self.reported = true;
+                web_sys::console::error_1(&JsValue::from_str(&format!(
+                    "wasmchart: gpu frame skipped: {what}"
+                )));
+            }
+        }
+
+        /// Sizes the canvas and surface and the MSAA target for `w` x `h` device px, only when
+        /// that changed.
+        fn configure(&mut self, w: u32, h: u32) {
+            if self.configured == Some((w, h)) {
+                return;
+            }
+            self.config.width = w;
+            self.config.height = h;
+            // Configuring also sets the canvas's width and height on both backends.
+            self.surface.configure(&self.device, &self.config);
+            self.msaa = (self.sample_count > 1).then(|| {
+                self.device
+                    .create_texture(&wgpu::TextureDescriptor {
+                        label: Some("wasmchart msaa"),
+                        size: wgpu::Extent3d {
+                            width: w,
+                            height: h,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: self.sample_count,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: self.config.format,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                        view_formats: &[],
+                        texture_binding_view_dimension: None,
+                    })
+                    .create_view(&wgpu::TextureViewDescriptor::default())
+            });
+            self.configured = Some((w, h));
+        }
+    }
+
+    impl Renderer for GpuRenderer {
+        /// Draws `scene` at `size` (CSS px) and `dpr`; `scene.size` is ignored. A zero, negative
+        /// or NaN size or `dpr` configures and draws nothing. A frame that cannot be acquired is
+        /// skipped with one `console.error`.
+        fn render(&mut self, scene: &Scene, size: Size, dpr: f32) {
+            self.stats = FrameStats::default();
+            let valid = size.w.is_finite()
+                && size.h.is_finite()
+                && dpr.is_finite()
+                && size.w > 0.0
+                && size.h > 0.0
+                && dpr > 0.0;
+            if !valid {
+                return;
+            }
+            let w = (f64::from(size.w) * f64::from(dpr)).round();
+            let h = (f64::from(size.h) * f64::from(dpr)).round();
+            if w < 1.0 || h < 1.0 {
+                return;
+            }
+            let limit = f64::from(self.max_texture_dimension);
+            if w > limit || h > limit {
+                self.report("the canvas is larger than the device's maximum texture size");
+                return;
+            }
+            let (w, h) = (w as u32, h as u32);
+            self.configure(w, h);
+
+            let frame = match self.surface.get_current_texture() {
+                wgpu::CurrentSurfaceTexture::Success(t) => t,
+                wgpu::CurrentSurfaceTexture::Suboptimal(t) => {
+                    // Draw this one, then reconfigure before the next.
+                    self.configured = None;
+                    t
+                }
+                other => {
+                    self.configured = None;
+                    self.report(&format!("could not acquire a surface texture ({other:?})"));
+                    return;
+                }
+            };
+
+            let batches = batch::build(scene, dpr, self.max_buffer_size);
+            for kind in Kind::ALL {
+                let k = kind.index();
+                for (i, chunk) in batches.chunks[k].iter().enumerate() {
+                    if self.buffers[k].len() <= i {
+                        self.buffers[k].push(GrowBuffer::new());
+                    }
+                    self.buffers[k][i].upload(
+                        &self.device,
+                        &self.queue,
+                        chunk,
+                        self.max_buffer_size,
+                    );
+                }
+            }
+            // Backing size over dpr, so css * dpr / backing is exact in device px.
+            let uniforms = [
+                (w as f32) / dpr,
+                (h as f32) / dpr,
+                dpr,
+                if self.linearize { 1.0 } else { 0.0 },
+            ];
+            let mut bytes = [0u8; UNIFORM_SIZE as usize];
+            for (i, v) in uniforms.iter().enumerate() {
+                bytes[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
+            }
+            self.queue.write_buffer(&self.uniform, 0, &bytes);
+
+            let surface_view = frame
+                .texture
+                .create_view(&wgpu::TextureViewDescriptor::default());
+            let (view, resolve, store) = match &self.msaa {
+                Some(msaa) => (msaa, Some(&surface_view), wgpu::StoreOp::Discard),
+                None => (&surface_view, None, wgpu::StoreOp::Store),
+            };
+            let mut encoder = self
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            {
+                let attachments = [Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: resolve,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(clear_color(scene.background, self.linearize)),
+                        store,
+                    },
+                })];
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("wasmchart scene"),
+                    color_attachments: &attachments,
+                    ..Default::default()
+                });
+                for d in &batches.draws {
+                    let stride = d.kind.stride() as u64;
+                    let Some(buffer) = self.buffers[d.kind.index()][d.chunk].buffer() else {
+                        continue;
+                    };
+                    let from = u64::from(d.first) * stride;
+                    let to = from + u64::from(d.count) * stride;
+                    pass.set_pipeline(self.pipelines.get(d.kind));
+                    pass.set_bind_group(0, &self.globals, &[]);
+                    pass.set_vertex_buffer(0, buffer.slice(from..to));
+                    pass.draw(0..4, 0..d.count);
+                }
+            }
+            self.queue.submit([encoder.finish()]);
+            self.queue.present(frame);
+            self.stats = FrameStats {
+                draw_calls: batches.draws.len() as u32,
+                instances: batches.instances(),
+            };
+        }
+    }
+}
