@@ -78,8 +78,8 @@ fn default_grid_is_y_only() {
     let l = layout();
     let (x, y) = scales(&l, [0.0, 100.0], [0.0, 1.0]);
     let style = GuideStyle::test_fixture();
-    let xt = axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics);
-    let yt = axis_ticks(AxisId::Y, &l, &y, &style, &FixedMetrics);
+    let xt = axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics, None);
+    let yt = axis_ticks(AxisId::Y, &l, &y, &style, &FixedMetrics, None);
     let marks = grid_marks(&l, &x, &y, &xt, &yt, GridOptions::default(), &style);
     assert!(!marks.is_empty());
     assert!(marks.iter().all(horizontal));
@@ -90,8 +90,8 @@ fn x_only_grid_gives_vertical_lines_only() {
     let l = layout();
     let (x, y) = scales(&l, [0.0, 100.0], [0.0, 1.0]);
     let style = GuideStyle::test_fixture();
-    let xt = axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics);
-    let yt = axis_ticks(AxisId::Y, &l, &y, &style, &FixedMetrics);
+    let xt = axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics, None);
+    let yt = axis_ticks(AxisId::Y, &l, &y, &style, &FixedMetrics, None);
     let marks = grid_marks(
         &l,
         &x,
@@ -120,8 +120,8 @@ fn gridlines_are_skipped_at_the_axes_only() {
     let l = layout();
     let (x, y) = scales(&l, [0.0, 100.0], [0.0, 1.0]);
     let style = GuideStyle::test_fixture();
-    let xt = axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics);
-    let yt = axis_ticks(AxisId::Y, &l, &y, &style, &FixedMetrics);
+    let xt = axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics, None);
+    let yt = axis_ticks(AxisId::Y, &l, &y, &style, &FixedMetrics, None);
     let marks = grid_marks(
         &l,
         &x,
@@ -168,7 +168,7 @@ fn x_labels_that_overlap_halve_the_tick_count() {
     let initial = x
         .ticks(tick_count(l.plot.w, style.min_tick_spacing_x))
         .len();
-    let ticks = axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics);
+    let ticks = axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics, None);
     assert!(ticks.len() < initial, "{} < {initial}", ticks.len());
     let widths: Vec<f32> = ticks
         .iter()
@@ -192,6 +192,7 @@ fn two_overlapping_ticks_are_kept() {
         &x,
         &GuideStyle::test_fixture(),
         &FixedMetrics,
+        None,
     );
     assert!(ticks.len() >= 2);
 }
@@ -201,7 +202,7 @@ fn degenerate_layout_gives_no_marks() {
     let l = degenerate();
     let x = LinearScale::new([0.0, 1.0], [0.0, 1.0]).unwrap();
     let style = GuideStyle::test_fixture();
-    assert!(axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics).is_empty());
+    assert!(axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics, None).is_empty());
     let ticks = x.ticks(5);
     let m = axis_marks(AxisId::X, &l, &x, &ticks, Some("x"), &style);
     assert!(m.lines.is_empty() && m.text.is_empty());
@@ -237,7 +238,7 @@ fn y_title_is_rotated_and_centred_on_the_plot() {
     let l = layout();
     let (_, y) = scales(&l, [0.0, 1.0], [0.0, 1.0]);
     let style = GuideStyle::test_fixture();
-    let ticks = axis_ticks(AxisId::Y, &l, &y, &style, &FixedMetrics);
+    let ticks = axis_ticks(AxisId::Y, &l, &y, &style, &FixedMetrics, None);
     let m = axis_marks(AxisId::Y, &l, &y, &ticks, Some("Value"), &style);
     let Some(Mark::Text {
         at,
@@ -314,7 +315,7 @@ fn axis_geometry_and_anchors() {
     let l = layout();
     let (x, y) = scales(&l, [0.0, 100.0], [0.0, 1.0]);
     let style = GuideStyle::test_fixture();
-    let xt = axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics);
+    let xt = axis_ticks(AxisId::X, &l, &x, &style, &FixedMetrics, None);
     let m = axis_marks(AxisId::X, &l, &x, &xt, None, &style);
     // Domain line first, then one tick per tick; one label per tick.
     assert_eq!(m.lines.len(), 1 + xt.len());
@@ -340,7 +341,7 @@ fn axis_geometry_and_anchors() {
         }
     );
 
-    let yt = axis_ticks(AxisId::Y, &l, &y, &style, &FixedMetrics);
+    let yt = axis_ticks(AxisId::Y, &l, &y, &style, &FixedMetrics, None);
     let m = axis_marks(AxisId::Y, &l, &y, &yt, None, &style);
     let Mark::Line { a, b, .. } = &m.lines[0] else {
         panic!()
@@ -379,6 +380,7 @@ fn ticks_outside_the_plot_are_dropped() {
         &x,
         &GuideStyle::test_fixture(),
         &FixedMetrics,
+        None,
     );
     assert!(ticks.iter().all(|t| {
         let p = x.map(t.value);
@@ -420,4 +422,31 @@ fn default_empty_chart_follows_the_mark_order() {
     assert!(last("line") < first("label"));
     assert_eq!(kinds.last(), Some(&"title"));
     assert!(scene.marks.iter().all(Mark::is_finite));
+}
+
+#[test]
+fn tick_suffix_is_appended_to_labels() {
+    let l = layout();
+    let (_, y) = scales(&l, [0.0, 1.0], [0.0, 100.0]);
+    let plain = axis_ticks(
+        AxisId::Y,
+        &l,
+        &y,
+        &GuideStyle::test_fixture(),
+        &FixedMetrics,
+        None,
+    );
+    let ticks = axis_ticks(
+        AxisId::Y,
+        &l,
+        &y,
+        &GuideStyle::test_fixture(),
+        &FixedMetrics,
+        Some("%"),
+    );
+    assert!(!ticks.is_empty());
+    assert_eq!(ticks.len(), plain.len());
+    for (t, p) in ticks.iter().zip(&plain) {
+        assert_eq!(t.label, format!("{}%", p.label));
+    }
 }

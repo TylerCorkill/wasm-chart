@@ -4,6 +4,7 @@ import {
   createChartFactory,
   createLoader,
   defineChart,
+  histogram,
   line,
   register,
   VERSION,
@@ -53,6 +54,7 @@ export const createChart: (el: HTMLElement, spec: ChartSpec) => Chart = /* @__PU
 export {
   ChartSpecError,
   defineChart,
+  histogram,
   line,
   register,
   VERSION,

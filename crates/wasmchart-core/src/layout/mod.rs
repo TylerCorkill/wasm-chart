@@ -31,6 +31,10 @@ pub struct LayoutInput<'a> {
     pub y_title: Option<&'a str>,
     /// Legend entry labels; `None` or empty means no legend.
     pub legend: Option<&'a [String]>,
+    /// Text appended to every non-empty x tick label before measuring (e.g. `%`).
+    pub x_tick_suffix: Option<&'a str>,
+    /// Text appended to every non-empty y tick label before measuring (e.g. `%`).
+    pub y_tick_suffix: Option<&'a str>,
 }
 
 /// Computed boxes, in CSS px, chart space. Rounded to 0.01 px.
@@ -133,6 +137,19 @@ pub fn compute_layout(
     measure: &dyn TextMeasure,
     tick_labels: &mut dyn FnMut(AxisId, f32) -> Vec<String>,
 ) -> Layout {
+    let mut tick_labels = |axis: AxisId, len: f32| {
+        let mut labels = tick_labels(axis, len);
+        let suffix = match axis {
+            AxisId::X => input.x_tick_suffix,
+            AxisId::Y => input.y_tick_suffix,
+        };
+        if let Some(suffix) = suffix {
+            for l in labels.iter_mut().filter(|l| !l.is_empty()) {
+                l.push_str(suffix);
+            }
+        }
+        labels
+    };
     let Size {
         w: width,
         h: height,
@@ -280,7 +297,24 @@ mod tests {
             x_title: None,
             y_title: None,
             legend: None,
+            x_tick_suffix: None,
+            y_tick_suffix: None,
         }
+    }
+
+    #[test]
+    fn y_tick_suffix_widens_the_y_axis() {
+        let plain = run(&input(640.0, 400.0), y_default()).0;
+        let with = LayoutInput {
+            y_tick_suffix: Some("%"),
+            ..input(640.0, 400.0)
+        };
+        let suffixed = run(&with, y_default()).0;
+        assert!(suffixed.y_axis.w > plain.y_axis.w);
+        assert!(suffixed.plot.w < plain.plot.w);
+        // Empty labels stay empty.
+        let with_empty = run(&with, labels(&["", "0"])).0;
+        assert!(with_empty.y_axis.w > 0.0);
     }
 
     fn series() -> Vec<String> {

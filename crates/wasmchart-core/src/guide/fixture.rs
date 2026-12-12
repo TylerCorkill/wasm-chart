@@ -48,6 +48,8 @@ pub fn empty_chart(
         x_title,
         y_title,
         legend: None,
+        x_tick_suffix: None,
+        y_tick_suffix: None,
     };
     let layout = compute_layout(&input, layout_style, measure, &mut |axis, len| {
         let (domain, spacing) = match axis {
@@ -75,8 +77,8 @@ pub fn empty_chart(
         return scene;
     };
 
-    let x_ticks = axis_ticks(AxisId::X, &layout, &x, guide, measure);
-    let y_ticks = axis_ticks(AxisId::Y, &layout, &y, guide, measure);
+    let x_ticks = axis_ticks(AxisId::X, &layout, &x, guide, measure, None);
+    let y_ticks = axis_ticks(AxisId::Y, &layout, &y, guide, measure, None);
     let x_marks = axis_marks(AxisId::X, &layout, &x, &x_ticks, x_title, guide);
     let y_marks = axis_marks(AxisId::Y, &layout, &y, &y_ticks, y_title, guide);
 
