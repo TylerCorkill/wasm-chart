@@ -69,7 +69,8 @@ mod bench;
     any(feature = "canvas", all(feature = "gpu", target_arch = "wasm32"))
 ))]
 pub use bench::{
-    fixture_bench_build_count, fixture_bench_line_first_draw, fixture_bench_line_redraw,
+    fixture_bench_bin, fixture_bench_build_count, fixture_bench_line_first_draw,
+    fixture_bench_line_redraw,
 };
 
 #[cfg(feature = "canvas")]

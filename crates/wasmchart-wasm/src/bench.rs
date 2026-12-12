@@ -1,6 +1,6 @@
 //! Test-only benchmark exports (features `fixtures` and `canvas` or `gpu`), built into
 //! `<pkg>.test.wasm` and never into a release build (X15). `examples/perf` calls them (WART-32);
-//! WART-35 adds its binning export here.
+//! `fixture_bench_bin` (WART-35) times nothing itself: the page times the call.
 //!
 //! Each export times one run with `performance.now()` read inside the wasm and returns the
 //! milliseconds. Handle and renderer creation, the canvas size and the wasm load are not timed
@@ -9,6 +9,9 @@
 use std::cell::Cell;
 
 use wasm_bindgen::prelude::*;
+use wasmchart_core::data::{Column, DataSet};
+use wasmchart_core::spec::{BinsSpec, HistogramSpec, validate_bins};
+use wasmchart_core::transform::bin;
 use web_sys::HtmlCanvasElement;
 
 use crate::handle::Handle;
@@ -102,4 +105,38 @@ pub async fn fixture_bench_line_redraw(
     let t0 = now_ms();
     render_and_wait(&mut h).await?;
     Ok(now_ms() - t0)
+}
+
+/// Parses a `bins` value the way a histogram spec does (path-aware errors such as `bins.count`):
+/// it is put into a one-value histogram spec and run through the full parser.
+fn parse_bins(spec: JsValue) -> Result<Option<BinsSpec>, JsValue> {
+    if spec.is_null() || spec.is_undefined() {
+        return Ok(None);
+    }
+    let bins: serde_json::Value = serde_wasm_bindgen::from_value(spec).map_err(|e| {
+        crate::data::error_object(&wasmchart_core::error::SpecError::new(
+            "bins",
+            e.to_string(),
+        ))
+    })?;
+    let wrapper = serde_json::json!({ "type": "histogram", "data": { "$data": 0 }, "bins": bins });
+    let data = DataSet::from_columns("data", vec![("values".to_string(), Column::F64(vec![0.0]))])
+        .map_err(|e| crate::data::error_object(&e))?;
+    let parsed: HistogramSpec = wasmchart_core::spec::parse_value(wrapper, &[data])
+        .map_err(|e| crate::data::error_object(&e))?;
+    let bins = parsed.bins;
+    if let Some(b) = &bins {
+        validate_bins(b).map_err(|e| crate::data::error_object(&e))?;
+    }
+    Ok(bins)
+}
+
+/// Bins `values` with `spec` (`null`/`undefined` is the default method) and returns the bin
+/// count plus `total`, so the work cannot be optimised away. wasm-bindgen copies `values` into
+/// wasm memory, the one copy an app pays. An invalid spec rejects with `{ path, message }`.
+#[wasm_bindgen]
+pub fn fixture_bench_bin(values: &[f64], spec: JsValue) -> Result<u32, JsValue> {
+    let spec = parse_bins(spec)?;
+    let binned = bin(values, spec.as_ref());
+    Ok((binned.counts.len() as u64 + binned.total) as u32)
 }
