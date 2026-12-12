@@ -6,6 +6,8 @@
 
 #[cfg(any(test, feature = "fixtures"))]
 pub mod dummy;
+pub mod line;
+pub(crate) mod line_validate;
 #[cfg(test)]
 mod tests;
 
