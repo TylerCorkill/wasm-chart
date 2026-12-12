@@ -1,0 +1,24 @@
+{
+  "name": "@wasmchart/cli",
+  "version": "0.0.0",
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "description": "wasmchart trim: removes the unused charts from the wasm of a Next.js Turbopack build.",
+  "bin": { "wasmchart": "./dist/cli.js" },
+  "files": ["dist"],
+  "engines": { "node": ">=24" },
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "pretest": "tsup",
+    "test": "vitest run --root ../.. packages/cli"
+  },
+  "dependencies": {
+    "binaryen": "132.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@wasmchart/trim": "workspace:*"
+  }
+}

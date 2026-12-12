@@ -160,3 +160,40 @@ jobs:
           name: conformance-${{ matrix.project }}
           path: packages/conformance/test-results/
           if-no-files-found: ignore
+
+  cli-turbopack:
+    name: cli-turbopack
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-dist
+          path: packages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-wasm
+          path: packages/conformance/wasm
+      - name: Check the downloaded layout
+        run: test -f packages/canvas/dist/canvas.wasm && test -f packages/gpu/dist/gpu.wasm
+      # The CLI bundles @wasmchart/trim; the CLI tests build the CLI first (pretest).
+      - run: pnpm --filter @wasmchart/trim build
+      - run: pnpm --filter @wasmchart/cli test
+      - name: Playwright browser cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Serve the trimmed Turbopack build and draw the chart
+        run: WASMCHART_TURBOPACK=1 pnpm exec playwright test --project=chromium-webgl2 packages/cli
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-cli-turbopack
+          path: |
+            playwright-report/
+            test-results/
