@@ -361,6 +361,12 @@ mod renderer {
                 1
             };
 
+            // A device error after construction (validation, out of memory) is logged, not a panic.
+            device.on_uncaptured_error(std::sync::Arc::new(|e: wgpu::Error| {
+                web_sys::console::error_1(&JsValue::from_str(&format!(
+                    "wasmchart: gpu error: {e}"
+                )));
+            }));
             let limits = device.limits();
             let pipelines = Pipelines::new(&device, format, sample_count);
             let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

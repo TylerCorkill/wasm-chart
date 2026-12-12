@@ -50,6 +50,8 @@ type Glue = {
 
 /** Opens a fresh fixture page and loads gpu.test.wasm. `pref` is stored before anything renders. */
 async function open(page: Page, pref?: string): Promise<void> {
+  page.on('console', (m) => m.type() === 'error' && console.log(`[console.error] ${m.text()}`));
+  page.on('pageerror', (e) => console.log(`[pageerror] ${e.message}`));
   await page.goto(PAGE);
   await page.waitForFunction(() => 'fixturePage' in window);
   await page.evaluate(async (pref) => {
