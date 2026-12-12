@@ -9,6 +9,10 @@ use wasm_bindgen::prelude::*;
 mod data;
 pub use data::{DataSetBuilder, DataSetHandle};
 
+mod zone;
+#[cfg(feature = "fixtures")]
+pub use zone::fixture_zone_offset_ms;
+
 /// Version of the wasm engine (placeholder export so every build has one real export).
 #[wasm_bindgen]
 pub fn version() -> String {
@@ -30,6 +34,8 @@ pub use gpu::{Handle, gpu_handle_new, set_gpu_backend_pref};
 
 #[cfg(feature = "canvas")]
 mod canvas;
+#[cfg(all(feature = "fixtures", feature = "canvas"))]
+mod fixture_canvas;
 #[cfg(feature = "canvas")]
 pub use canvas::Handle;
 

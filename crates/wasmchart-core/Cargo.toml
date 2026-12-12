@@ -13,8 +13,14 @@ workspace = true
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
 
+# Local time zone for native builds only; the wasm build gets its zone from JS (D1).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
+
 [dev-dependencies]
 criterion = { version = "=0.8.2", default-features = false }
+chrono = { version = "=0.4.45", default-features = false }
+chrono-tz = { version = "=0.10.4", default-features = false }
 
 [[bench]]
 name = "hit_test"
