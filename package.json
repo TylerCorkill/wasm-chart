@@ -7,13 +7,15 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "pnpm --filter \"./packages/*\" -r build",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "build": "pnpm build:wasm && pnpm --filter \"./packages/*\" -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run --passWithNoTests",
     "check:dist": "node scripts/check-dist.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",
+    "binaryen": "132.0.0",
     "tsup": "9.0.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2"

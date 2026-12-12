@@ -5,3 +5,5 @@ dist/
 .claude/settings.local.json
 .env*
 *.tgz
+packages/*/wasm/
+reports/

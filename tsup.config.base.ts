@@ -1,8 +1,8 @@
+import { copyFileSync, existsSync } from 'node:fs';
 import type { Options } from 'tsup';
 
 /** Shared tsup options for the published packages (@wasmchart/canvas, @wasmchart/gpu). */
 export function makeConfig(pkg: 'canvas' | 'gpu'): Options {
-  void pkg;
   return {
     entry: { index: 'src/index.ts', element: 'src/element.ts', auto: 'src/auto.ts' },
     format: ['esm'],
@@ -15,5 +15,11 @@ export function makeConfig(pkg: 'canvas' | 'gpu'): Options {
     // @wasmchart/api is private and never published, so it is bundled into each package.
     noExternal: ['@wasmchart/api'],
     dts: { resolve: ['@wasmchart/api'] },
+    // Ships the wasm built by `pnpm build:wasm` next to the JS.
+    async onSuccess() {
+      const src = `wasm/${pkg}.wasm`;
+      if (!existsSync(src)) throw new Error('run pnpm build:wasm first');
+      copyFileSync(src, `dist/${pkg}.wasm`);
+    },
   };
 }

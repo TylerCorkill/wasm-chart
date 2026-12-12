@@ -25,7 +25,7 @@ function checkPackage(pkg) {
   const failures = [];
   const dist = join(root, 'packages', pkg, 'dist');
   if (!existsSync(dist)) return [`${pkg}: dist/ is missing (run pnpm build)`];
-  for (const f of REQUIRED) {
+  for (const f of [...REQUIRED, `${pkg}.wasm`]) {
     if (!existsSync(join(dist, f))) failures.push(`${pkg}: missing dist/${f}`);
   }
   for (const file of walk(dist)) {
