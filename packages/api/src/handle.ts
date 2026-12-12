@@ -207,12 +207,13 @@ export class ChartHandle {
     this.firstBuild();
   }
 
-  /** Builds the stored spec on the handle; the first frame is drawn on the next animation frame. */
+  /** Builds the stored spec on the handle and draws it once. */
   private firstBuild(): void {
-    this.slots = this.buildOn(this.h!, this.spec, this.def);
+    const h = this.h!;
+    this.slots = this.buildOn(h, this.spec, this.def);
     this.built = true;
     this.drainWarnings();
-    this.scheduleRender();
+    h.render();
   }
 
   /** Ingests the data of `spec`, builds it on `h` and returns the slot table. Frees what it made on failure. */
