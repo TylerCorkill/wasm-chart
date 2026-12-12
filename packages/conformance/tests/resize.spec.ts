@@ -377,12 +377,16 @@ for (const pkg of PACKAGES) {
       });
       expect(d.render).toBe(1);
     });
+  });
+
+  test.describe(`${pkg}: clamped device pixel ratio`, () => {
+    test.use({ deviceScaleFactor: 2 });
+    test.beforeEach(async ({ page, browserName }) => {
+      test.skip(pkg === 'gpu' && browserName !== 'chromium', 'the gpu package needs WebGPU or WebGL2, absent from CI runners outside chromium');
+      await setup(page, pkg);
+    });
 
     test('a 5000x100 container at DPR 2 is clamped to 8192 px and prints W090 once per chart', async ({ page }) => {
-      await page.emulateMedia({});
-      await page.setViewportSize({ width: 800, height: 600 });
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 2, mobile: false });
       const widths = await page.evaluate(async () => {
         const out: number[] = [];
         for (let i = 0; i < 2; i++) {
