@@ -1,0 +1,99 @@
+{
+  "size": {
+    "canvas-wasm-gzip": {
+      "maxBytes": 153600
+    },
+    "gpu-wasm-gzip": {
+      "maxBytes": 1126400
+    },
+    "canvas-wasm-trimmed-line": {
+      "histogramShareSlack": 0.9
+    }
+  },
+  "speed": {
+    "line-first-draw-10k:canvas:dpr1": {
+      "ciBaselineMs": 1.0999999999985448,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-first-draw-10k:gpu-webgpu:dpr1": {
+      "ciBaselineMs": null,
+      "factor": 2,
+      "targetMs": 16,
+      "reportOnly": "CI's software WebGPU loses its device shortly after first GPU work (WART-25) and WART-40 does not recover it, so these rows can measure skipped frames; see README Budgets"
+    },
+    "line-first-draw-10k:gpu-webgl2:dpr1": {
+      "ciBaselineMs": 358.1999999999971,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-first-draw-10k:canvas:dpr2": {
+      "ciBaselineMs": 1.1000000000349246,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-first-draw-10k:gpu-webgpu:dpr2": {
+      "ciBaselineMs": null,
+      "factor": 2,
+      "targetMs": 16,
+      "reportOnly": "CI's software WebGPU loses its device shortly after first GPU work (WART-25) and WART-40 does not recover it, so these rows can measure skipped frames; see README Budgets"
+    },
+    "line-first-draw-10k:gpu-webgl2:dpr2": {
+      "ciBaselineMs": 315.1000000000058,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-redraw-1m:gpu-webgpu:dpr1": {
+      "ciBaselineMs": null,
+      "factor": 2,
+      "targetMs": 16,
+      "reportOnly": "CI's software WebGPU loses its device shortly after first GPU work (WART-25) and WART-40 does not recover it, so these rows can measure skipped frames; see README Budgets"
+    },
+    "line-redraw-1m:gpu-webgl2:dpr1": {
+      "ciBaselineMs": 21375.600000000006,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "line-redraw-1m:gpu-webgpu:dpr2": {
+      "ciBaselineMs": null,
+      "factor": 2,
+      "targetMs": 16,
+      "reportOnly": "CI's software WebGPU loses its device shortly after first GPU work (WART-25) and WART-40 does not recover it, so these rows can measure skipped frames; see README Budgets"
+    },
+    "line-redraw-1m:gpu-webgl2:dpr2": {
+      "ciBaselineMs": 23704.199999999953,
+      "factor": 2,
+      "targetMs": 16
+    },
+    "bin-1m:default": {
+      "ciBaselineMs": 14.800000000046566,
+      "factor": 2,
+      "targetMs": 50
+    },
+    "bin-1m:count-30": {
+      "ciBaselineMs": 8.25,
+      "factor": 2,
+      "targetMs": 50
+    },
+    "bin-1m:sturges": {
+      "ciBaselineMs": 11.800000000046566,
+      "factor": 2,
+      "targetMs": 50
+    },
+    "bin-1m:scott": {
+      "ciBaselineMs": 13.300000000046566,
+      "factor": 2,
+      "targetMs": 50
+    },
+    "bin-1m:thresholds": {
+      "ciBaselineMs": 8.75,
+      "factor": 2,
+      "targetMs": 50
+    },
+    "bin-1m:width": {
+      "ciBaselineMs": 10.650000000023283,
+      "factor": 2,
+      "targetMs": 50
+    }
+  }
+}
