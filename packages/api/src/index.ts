@@ -11,6 +11,7 @@ export {
   type WasmHandle,
 } from './define-chart';
 export { getChart, register } from './registry';
+export { histogram } from './charts/histogram';
 export { line } from './charts/line';
 export { setWarningsEnabled, warn, type WarningEntry } from './warn';
 export { ChartSpecError } from './errors';

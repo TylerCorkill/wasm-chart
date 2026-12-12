@@ -43,12 +43,14 @@ impl ChartKind for Line {
                 utc: spec.x.utc.unwrap_or(false),
                 title: spec.x.label.clone(),
                 grid: spec.x.grid,
+                tick_suffix: None,
             },
             y: AxisOptions {
                 scale: y_scale(spec),
                 utc: false,
                 title: spec.y.label.clone(),
                 grid: spec.y.grid,
+                tick_suffix: None,
             },
         }
     }

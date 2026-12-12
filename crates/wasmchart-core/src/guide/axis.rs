@@ -27,13 +27,16 @@ fn position(scale: &dyn ContinuousScale, tick: &Tick) -> f32 {
 /// x axis, if two adjacent labels are closer than `min_label_gap` (widths from `measure`),
 /// the count is halved (`max(2, count / 2)`) and the ticks regenerated, down to 2 ticks; two
 /// ticks that still overlap are kept. Ticks with an empty label (dense log ticks) do not count
-/// for overlap. Degenerate layout: none. Gridlines and [`axis_marks`] both use this set.
+/// for overlap. `tick_suffix` is appended to every non-empty label after the scale's own
+/// formatting and before the overlap check, so overlap uses suffixed widths. Degenerate layout:
+/// none. Gridlines and [`axis_marks`] both use this set.
 pub fn axis_ticks(
     axis: AxisId,
     layout: &Layout,
     scale: &dyn ContinuousScale,
     style: &GuideStyle,
     measure: &dyn TextMeasure,
+    tick_suffix: Option<&str>,
 ) -> Vec<Tick> {
     if is_degenerate(layout) {
         return Vec::new();
@@ -50,6 +53,14 @@ pub fn axis_ticks(
             .filter(|t| {
                 let p = position(scale, t);
                 p.is_finite() && p >= lo - EDGE_EPSILON && p <= hi + EDGE_EPSILON
+            })
+            .map(|mut t| {
+                if let Some(s) = tick_suffix
+                    && !t.label.is_empty()
+                {
+                    t.label.push_str(s);
+                }
+                t
             })
             .collect()
     };
