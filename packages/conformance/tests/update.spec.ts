@@ -385,44 +385,48 @@ for (const pkg of PACKAGES) {
     });
   });
 
-  test(`${pkg}: 1,000 create/destroy cycles leak no handle, wasm memory or JS heap`, async ({ page, browserName }, testInfo) => {
-    test.skip(browserName !== 'chromium', 'reads the JS heap through CDP');
-    test.skip(
-      !['chromium-webgpu', 'chromium-webgl2'].includes(testInfo.project.name),
-      'runs in the chromium projects of T1',
-    );
-    test.setTimeout(600_000);
-    await setup(page, pkg);
-    const client = await page.context().newCDPSession(page);
-    const heap = async () => {
-      await client.send('HeapProfiler.collectGarbage');
-      const { usedSize } = (await client.send('Runtime.getHeapUsage')) as { usedSize: number };
-      return usedSize;
-    };
-    const cycles = (n: number) =>
-      page.evaluate(async (n) => {
-        const { t } = window as unknown as { t: T };
-        let last: Counters | undefined;
-        for (let i = 0; i < n; i++) {
-          const chart = t.create() as { destroy(): void };
-          await t.hook(chart).whenRendered();
-          chart.destroy();
-          last = t.counters(chart);
-        }
-        return last;
-      }, n);
+  test.describe(`${pkg}: leaks`, () => {
+    // Set before the test starts: creating the browser context counts toward the timeout.
+    test.describe.configure({ timeout: 600_000 });
 
-    const first = await cycles(100);
-    const heapBefore = await heap();
-    const memBefore = await page.evaluate(() => window.__wasmchartMemory.buffer.byteLength);
-    const last = await cycles(1000);
-    const heapAfter = await heap();
-    const memAfter = await page.evaluate(() => window.__wasmchartMemory.buffer.byteLength);
+    test(`${pkg}: 1,000 create/destroy cycles leak no handle, wasm memory or JS heap`, async ({ page, browserName }, testInfo) => {
+      test.skip(browserName !== 'chromium', 'reads the JS heap through CDP');
+      test.skip(
+        !['chromium-webgpu', 'chromium-webgl2'].includes(testInfo.project.name),
+        'runs in the chromium projects of T1',
+      );
+      await setup(page, pkg);
+      const client = await page.context().newCDPSession(page);
+      const heap = async () => {
+        await client.send('HeapProfiler.collectGarbage');
+        const { usedSize } = (await client.send('Runtime.getHeapUsage')) as { usedSize: number };
+        return usedSize;
+      };
+      const cycles = (n: number) =>
+        page.evaluate(async (n) => {
+          const { t } = window as unknown as { t: T };
+          let last: Counters | undefined;
+          for (let i = 0; i < n; i++) {
+            const chart = t.create() as { destroy(): void };
+            await t.hook(chart).whenRendered();
+            chart.destroy();
+            last = t.counters(chart);
+          }
+          return last;
+        }, n);
 
-    expect(last?.liveHandles).toBe(0);
-    // Every cycle drew once (the loop did run).
-    expect((last?.render ?? 0) - (first?.render ?? 0)).toBe(1000);
-    expect(memAfter).toBe(memBefore);
-    expect(heapAfter - heapBefore).toBeLessThan(1024 * 1024);
+      const first = await cycles(100);
+      const heapBefore = await heap();
+      const memBefore = await page.evaluate(() => window.__wasmchartMemory.buffer.byteLength);
+      const last = await cycles(1000);
+      const heapAfter = await heap();
+      const memAfter = await page.evaluate(() => window.__wasmchartMemory.buffer.byteLength);
+
+      expect(last?.liveHandles).toBe(0);
+      // Every cycle drew once (the loop did run).
+      expect((last?.render ?? 0) - (first?.render ?? 0)).toBe(1000);
+      expect(memAfter).toBe(memBefore);
+      expect(heapAfter - heapBefore).toBeLessThan(1024 * 1024);
+    });
   });
 }
