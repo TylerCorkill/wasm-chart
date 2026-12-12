@@ -18,6 +18,11 @@ const handle: WasmHandle = {
   set_datasets: () => undefined,
   warnings: () => [W020],
   render: () => undefined,
+  replace_dataset: () => undefined,
+  release_dataset: () => undefined,
+  apply_spec: () => undefined,
+  apply_spec_uncounted: () => undefined,
+  to_svg: () => '',
   free: () => undefined,
 };
 

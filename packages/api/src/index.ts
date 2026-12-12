@@ -2,7 +2,8 @@
 export const VERSION = '0.0.0';
 
 export { createLoader, type Glue, type InitOptions, type Loader } from './loader';
-export { createChartFactory, type Chart, type MakeHandle } from './create-chart';
+export { createChartFactory, type MakeHandle } from './create-chart';
+export type { Chart, DeepPartial } from './handle';
 export {
   defineChart,
   type BuildFn,
