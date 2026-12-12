@@ -108,6 +108,12 @@ fn device_err(e: impl std::fmt::Display) -> RenderError {
 fn instance(backends: wgpu::Backends) -> wgpu::Instance {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = backends;
+    // WebGL2 fences only signal after the browser's event loop has turned, so with the default
+    // the resources of every frame drawn in that time (command buffers, views, deleted buffers)
+    // stay held, and a page that draws and destroys charts quickly grows wasm memory. GL
+    // orders its own commands, so deleting a resource the queued frames still use is safe:
+    // treat a submission as complete at the next maintenance (WART-36).
+    desc.backend_options.gl.fence_behavior = wgpu::GlFenceBehavior::AutoFinish;
     wgpu::Instance::new(desc)
 }
 

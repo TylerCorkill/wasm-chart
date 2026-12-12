@@ -11,6 +11,8 @@ pub mod line;
 pub(crate) mod line_style;
 pub(crate) mod line_validate;
 #[cfg(test)]
+mod reenter_tests;
+#[cfg(test)]
 mod tests;
 
 use serde::de::DeserializeOwned;
@@ -27,6 +29,25 @@ use crate::spec::{CommonSpec, ScaleKind, ThemeName, Validate, parse_value};
 use crate::text::TextMeasure;
 use crate::theme::Theme;
 
+/// Pipeline stages a built chart can be re-entered at (plan: "Developer API"). `build` runs
+/// 2 to 7; [`BuiltChart::reenter`] runs `from` to 7 and keeps the results of the stages before.
+/// Stage 3 (ingest) happens in JS and the wasm handle; core treats it like stage 4. Stage 8
+/// (render) is not core's.
+pub mod stage {
+    /// Parse and validate the spec against the data.
+    pub const VALIDATE: u8 = 2;
+    /// Turn JS data into datasets.
+    pub const INGEST: u8 = 3;
+    /// Data into the chart's derived form.
+    pub const TRANSFORM: u8 = 4;
+    /// Domains and scales.
+    pub const SCALES: u8 = 5;
+    /// Layout and guides.
+    pub const LAYOUT: u8 = 6;
+    /// The chart's own marks.
+    pub const MARKS: u8 = 7;
+}
+
 /// One chart type: its spec, what it derives from the data, and how it draws.
 ///
 /// Recipe for each new chart:
@@ -42,6 +63,11 @@ pub trait ChartKind {
     type Spec: DeserializeOwned + Validate;
     /// What `transform` computes once and `domains`, `axes`, `marks` and `legend` read.
     type Derived;
+
+    /// Whether `transform` reads the axis scales (a log axis splits a line into runs at values
+    /// that are not positive). A re-entry at stage 5 then runs `transform` again, without
+    /// counting it as a stage 4 run.
+    const TRANSFORM_READS_SCALES: bool = false;
 
     /// The fields every chart spec shares.
     fn common(spec: &Self::Spec) -> &CommonSpec;
@@ -263,9 +289,34 @@ pub trait BuiltChart {
     fn scene(&self) -> &Scene;
     /// Warnings from the build.
     fn warnings(&self) -> &[ChartWarning];
+    /// The datasets the chart was built or last re-entered with.
+    fn data(&self) -> &[DataSet];
     /// Lays the chart out again at `size` (CSS px), keeping the derived data. If that fails
     /// the previous scene stays.
     fn relayout(&mut self, size: Size, measure: &dyn TextMeasure);
+    /// Re-enters the pipeline at stage `from` (2 to 7, see [`stage`]) with the new `spec` and
+    /// `data`. The spec is always validated first (stage 2). Stages before `from` keep their
+    /// results: `transform` runs only for `from <= 4` (or 5 when the chart reads its scales
+    /// there), scales and layout for `from <= 6`, marks always. On an error nothing changes.
+    fn reenter(
+        &mut self,
+        spec: serde_json::Value,
+        data: Vec<DataSet>,
+        from: u8,
+        size: Size,
+        measure: &dyn TextMeasure,
+    ) -> Result<Reentered, ChartError>;
+}
+
+/// The counted stages a [`BuiltChart::reenter`] ran.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reentered {
+    /// Stage 4 ran.
+    pub transform: bool,
+    /// Stages 5 and 6 ran.
+    pub layout: bool,
+    /// Stage 7 ran (always).
+    pub marks: bool,
 }
 
 /// Builds a chart: parse and validate the spec, transform the data, then scales, layout,
@@ -290,22 +341,9 @@ pub fn build_in_zone<K: ChartKind>(
     local: LocalOffset,
 ) -> Result<Built<K>, ChartError> {
     let spec: K::Spec = parse_value(spec, &data)?;
-    let theme = match K::common(&spec).theme() {
-        ThemeName::Light => Theme::light(),
-        ThemeName::Dark => Theme::dark(),
-    };
+    let theme = theme_of::<K>(&spec);
     let Transformed { derived, warnings } = K::transform(&spec, &data)?;
-    let domains = K::domains(&spec, &derived);
-    let axes = K::axes(&spec, &derived);
-    let frame = Frame {
-        domains: [
-            resolve_domain(domains.x, axes.x.scale),
-            resolve_domain(domains.y, axes.y.scale),
-        ],
-        nice: [domains.nice_x, domains.nice_y],
-        zone: local,
-        axes,
-    };
+    let frame = frame_of::<K>(&spec, &derived, local);
     let stage = lay_out::<K>(&spec, &derived, &theme, &frame, size, measure)?;
     Ok(Built {
         spec,
@@ -319,6 +357,29 @@ pub fn build_in_zone<K: ChartKind>(
         warnings,
         frame,
     })
+}
+
+/// The theme the spec names.
+fn theme_of<K: ChartKind>(spec: &K::Spec) -> Theme {
+    match K::common(spec).theme() {
+        ThemeName::Light => Theme::light(),
+        ThemeName::Dark => Theme::dark(),
+    }
+}
+
+/// Domains and axes from the spec and what the chart derived (step 5, before the scales).
+fn frame_of<K: ChartKind>(spec: &K::Spec, derived: &K::Derived, zone: LocalOffset) -> Frame {
+    let domains = K::domains(spec, derived);
+    let axes = K::axes(spec, derived);
+    Frame {
+        domains: [
+            resolve_domain(domains.x, axes.x.scale),
+            resolve_domain(domains.y, axes.y.scale),
+        ],
+        nice: [domains.nice_x, domains.nice_y],
+        zone,
+        axes,
+    }
 }
 
 /// `None` becomes `[0, 1]` (`[1, 10]` on a log axis). Charts never return non-finite or
@@ -370,15 +431,22 @@ fn make_scale(
     })
 }
 
-/// Steps 5 to 7: scales, layout, guides and marks.
-fn lay_out<K: ChartKind>(
+/// Scales and layout (steps 5 and 6).
+struct Scaled {
+    x: Box<dyn ContinuousScale>,
+    y: Box<dyn ContinuousScale>,
+    layout: Layout,
+}
+
+/// Steps 5 and 6: the layout, then the scales over its plot.
+fn scale_and_layout<K: ChartKind>(
     spec: &K::Spec,
     derived: &K::Derived,
     theme: &Theme,
     frame: &Frame,
     size: Size,
     measure: &dyn TextMeasure,
-) -> Result<Stage, ChartError> {
+) -> Result<Scaled, ChartError> {
     let guide = theme.guide_style();
     let axes = &frame.axes;
     let spacing = [guide.min_tick_spacing_x, guide.min_tick_spacing_y];
@@ -439,35 +507,53 @@ fn lay_out<K: ChartKind>(
         nice_count(1, plot.h),
     )
     .map_err(|e| scale_error("y", e))?;
+    Ok(Scaled { x, y, layout })
+}
 
+/// Step 7 and the guides: grid, axes, legend, the chart's marks and titles, on `scaled`.
+fn compose<K: ChartKind>(
+    spec: &K::Spec,
+    derived: &K::Derived,
+    theme: &Theme,
+    frame: &Frame,
+    size: Size,
+    measure: &dyn TextMeasure,
+    scaled: (&Layout, &dyn ContinuousScale, &dyn ContinuousScale),
+) -> Scene {
+    let (layout, x, y) = scaled;
+    let guide = theme.guide_style();
+    let axes = &frame.axes;
+    let legend = K::legend(spec, derived, theme);
+    let title = K::common(spec).title.as_deref();
+    let plot = layout.plot;
     let x_ticks = axis_ticks(
         AxisId::X,
-        &layout,
-        x.as_ref(),
+        layout,
+        x,
         &guide,
         measure,
         axes.x.tick_suffix.as_deref(),
     );
     let y_ticks = axis_ticks(
         AxisId::Y,
-        &layout,
-        y.as_ref(),
+        layout,
+        y,
         &guide,
         measure,
         axes.y.tick_suffix.as_deref(),
     );
     let x_marks = axis_marks(
         AxisId::X,
-        &layout,
-        x.as_ref(),
+        layout,
+        x,
         &x_ticks,
         axes.x.title.as_deref(),
         &guide,
     );
     let y_marks = axis_marks(
         AxisId::Y,
-        &layout,
-        y.as_ref(),
+        layout,
+        y,
         &y_ticks,
         axes.y.title.as_deref(),
         &guide,
@@ -479,30 +565,42 @@ fn lay_out<K: ChartKind>(
     };
 
     let mut scene = Scene::new(size, theme.background);
-    scene.marks.extend(grid_marks(
-        &layout,
-        x.as_ref(),
-        y.as_ref(),
-        &x_ticks,
-        &y_ticks,
-        grid,
-        &guide,
-    ));
-    let cx = MarkCtx {
-        plot,
-        x: x.as_ref(),
-        y: y.as_ref(),
-        theme,
-    };
+    scene
+        .marks
+        .extend(grid_marks(layout, x, y, &x_ticks, &y_ticks, grid, &guide));
+    let cx = MarkCtx { plot, x, y, theme };
     if let Some(legend) = &legend {
-        scene.marks.extend(legend_marks(legend, &layout, theme));
+        scene.marks.extend(legend_marks(legend, layout, theme));
     }
     scene.marks.extend(K::marks(spec, derived, &cx));
     scene.marks.extend(x_marks.lines);
     scene.marks.extend(y_marks.lines);
     scene.marks.extend(x_marks.text);
     scene.marks.extend(y_marks.text);
-    scene.marks.extend(title_marks(&layout, title, &guide));
+    scene.marks.extend(title_marks(layout, title, &guide));
+    scene
+}
+
+/// Steps 5 to 7: scales, layout, guides and marks.
+fn lay_out<K: ChartKind>(
+    spec: &K::Spec,
+    derived: &K::Derived,
+    theme: &Theme,
+    frame: &Frame,
+    size: Size,
+    measure: &dyn TextMeasure,
+) -> Result<Stage, ChartError> {
+    let Scaled { x, y, layout } =
+        scale_and_layout::<K>(spec, derived, theme, frame, size, measure)?;
+    let scene = compose::<K>(
+        spec,
+        derived,
+        theme,
+        frame,
+        size,
+        measure,
+        (&layout, x.as_ref(), y.as_ref()),
+    );
     Ok(Stage {
         x,
         y,
@@ -520,6 +618,10 @@ impl<K: ChartKind> BuiltChart for Built<K> {
         &self.warnings
     }
 
+    fn data(&self) -> &[DataSet] {
+        &self.data
+    }
+
     fn relayout(&mut self, size: Size, measure: &dyn TextMeasure) {
         if let Ok(stage) = lay_out::<K>(
             &self.spec,
@@ -534,5 +636,66 @@ impl<K: ChartKind> BuiltChart for Built<K> {
             self.layout = stage.layout;
             self.scene = stage.scene;
         }
+    }
+
+    fn reenter(
+        &mut self,
+        spec: serde_json::Value,
+        data: Vec<DataSet>,
+        from: u8,
+        size: Size,
+        measure: &dyn TextMeasure,
+    ) -> Result<Reentered, ChartError> {
+        // Stage 2, whatever `from` is.
+        let spec: K::Spec = parse_value(spec, &data)?;
+        let theme = theme_of::<K>(&spec);
+        let ran_transform = from <= stage::TRANSFORM;
+        let fresh = if ran_transform || (from == stage::SCALES && K::TRANSFORM_READS_SCALES) {
+            Some(K::transform(&spec, &data)?)
+        } else {
+            None
+        };
+        let derived = fresh.as_ref().map_or(&self.derived, |t| &t.derived);
+        let frame = frame_of::<K>(&spec, derived, self.frame.zone);
+        let (layout_ran, scaled) = if from <= stage::LAYOUT {
+            let s = scale_and_layout::<K>(&spec, derived, &theme, &frame, size, measure)?;
+            (true, Some(s))
+        } else {
+            (false, None)
+        };
+        let (layout, x, y) = match &scaled {
+            Some(s) => (&s.layout, s.x.as_ref(), s.y.as_ref()),
+            None => (&self.layout, self.x.as_ref(), self.y.as_ref()),
+        };
+        let scene = compose::<K>(
+            &spec,
+            derived,
+            &theme,
+            &frame,
+            size,
+            measure,
+            (layout, x, y),
+        );
+
+        // Nothing failed: commit.
+        if let Some(t) = fresh {
+            self.derived = t.derived;
+            self.warnings = t.warnings;
+        }
+        if let Some(s) = scaled {
+            self.x = s.x;
+            self.y = s.y;
+            self.layout = s.layout;
+        }
+        self.spec = spec;
+        self.theme = theme;
+        self.data = data;
+        self.frame = frame;
+        self.scene = scene;
+        Ok(Reentered {
+            transform: ran_transform,
+            layout: layout_ran,
+            marks: true,
+        })
     }
 }
