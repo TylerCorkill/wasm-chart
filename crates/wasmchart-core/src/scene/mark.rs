@@ -155,12 +155,17 @@ pub enum TextRole {
     Other,
 }
 
-/// How path points are joined. Only linear for now; step and monotone come later.
+/// How path points are joined. Renderers only draw polylines: [`flatten`] turns the other
+/// curves into one (X6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Curve {
     /// Straight segments between points.
     Linear,
+    /// Step-after: hold each y until the next x, then jump.
+    Step,
+    /// Monotone cubic interpolation in x (d3 `curveMonotoneX`).
+    Monotone,
 }
 
 /// Identifies the data item a mark represents, for hit testing.
@@ -258,9 +263,15 @@ impl Mark {
 }
 
 /// Returns the polyline a renderer draws for `pts` under `curve`. Every renderer draws
-/// paths through this and only ever draws polylines. Identity for [`Curve::Linear`].
+/// paths through this and only ever draws polylines. Identity for [`Curve::Linear`] and for
+/// fewer than 2 points; see [`super::curve`] for the other two.
 pub fn flatten(pts: &[Pt], curve: Curve) -> Cow<'_, [Pt]> {
+    if pts.len() < 2 {
+        return Cow::Borrowed(pts);
+    }
     match curve {
         Curve::Linear => Cow::Borrowed(pts),
+        Curve::Step => Cow::Owned(super::curve::step_after(pts)),
+        Curve::Monotone => Cow::Owned(super::curve::monotone_x(pts)),
     }
 }

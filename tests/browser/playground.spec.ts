@@ -4,14 +4,15 @@ import { expect, test } from '@playwright/test';
 // backend (GPU pixels: gpu-clear.spec.ts).
 const PLAYGROUND = 'http://localhost:5173/';
 
-// No chart type is registered in the playground until WART-30, so the default spec shows the
-// registry error instead of a chart.
+// The playground registers the line chart (WART-30) and starts on the `line-3x20` fixture, so the
+// default spec draws without an error. A spec without a type shows the registry's error.
 const NO_TYPE = 'type: missing chart type';
 
 test('switching between canvas and gpu re-renders without a reload', async ({ page }) => {
   await page.goto(`${PLAYGROUND}?renderer=canvas`);
   await expect(page.locator('#renderer input[value="canvas"]')).toBeChecked();
-  await expect(page.locator('#spec-error')).toHaveText(NO_TYPE);
+  await expect(page.locator('#spec-error')).toHaveText('');
+  await expect(page.locator('#chart canvas')).toHaveCount(1);
 
   // "No reload": framenavigated also fires for the page's own history.replaceState (a
   // same-document URL change), so a reload is detected as a main-frame navigation *request*,
@@ -29,7 +30,8 @@ test('switching between canvas and gpu re-renders without a reload', async ({ pa
 
   await page.locator('#renderer input[value="gpu"]').check();
   await expect(page.locator('#status')).toContainText('package: gpu');
-  await expect(page.locator('#spec-error')).toHaveText(NO_TYPE);
+  await expect(page.locator('#spec-error')).toHaveText('');
+  await expect(page.locator('#chart canvas')).toHaveCount(1);
   expect(navigations).toEqual([]);
   expect(await stillSamePage()).toBe(true);
   expect(urlChanges.at(-1)).toMatch(/\?renderer=gpu$/);
@@ -37,14 +39,15 @@ test('switching between canvas and gpu re-renders without a reload', async ({ pa
 
   await page.locator('#renderer input[value="canvas"]').check();
   await expect(page.locator('#status')).toContainText('package: canvas · backend: canvas2d');
-  await expect(page.locator('#spec-error')).toHaveText(NO_TYPE);
+  await expect(page.locator('#spec-error')).toHaveText('');
+  await expect(page.locator('#chart canvas')).toHaveCount(1);
   expect(navigations).toEqual([]);
   expect(await stillSamePage()).toBe(true);
 });
 
 test('a JSON parse error is shown; a valid JSON spec goes to createChart', async ({ page }) => {
   await page.goto(`${PLAYGROUND}?renderer=canvas`);
-  await expect(page.locator('#spec-error')).toHaveText(NO_TYPE);
+  await expect(page.locator('#spec-error')).toHaveText('');
 
   const spec = page.locator('#spec');
   await spec.fill('');
@@ -67,4 +70,21 @@ test('?renderer=gpu checks the gpu radio; no query checks canvas', async ({ page
   await expect(page.locator('#renderer input[value="gpu"]')).toBeChecked();
   await page.goto(PLAYGROUND);
   await expect(page.locator('#renderer input[value="canvas"]')).toBeChecked();
+});
+
+test('the curve select rewrites the spec and re-renders into a fresh child', async ({ page }) => {
+  await page.goto(`${PLAYGROUND}?renderer=canvas`);
+  await expect(page.locator('#chart canvas')).toHaveCount(1);
+  const specCurve = async () => JSON.parse(await page.locator('#spec').inputValue()).curve;
+  expect(await specCurve()).toBeUndefined();
+
+  for (const curve of ['step', 'monotone', 'linear']) {
+    const old = await page.locator('#chart > div').elementHandle();
+    await page.locator('#curve').selectOption(curve);
+    expect(await specCurve()).toBe(curve);
+    await expect(page.locator('#chart canvas')).toHaveCount(1);
+    await expect(page.locator('#spec-error')).toHaveText('');
+    const current = await page.locator('#chart > div').elementHandle();
+    expect(await current!.evaluate((el, prev) => el === prev, old)).toBe(false);
+  }
 });

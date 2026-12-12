@@ -1,7 +1,11 @@
-// Playground: one chart, rendered by @wasmchart/canvas or @wasmchart/gpu (WART-9).
+// Playground: one chart, rendered by @wasmchart/canvas or @wasmchart/gpu (WART-9). The default
+// spec is the `line-3x20` fixture (WART-30): three random walks from the shared generator.
+import { Gen, walk } from '../../../tests/fixtures/gen';
+
 type Renderer = 'canvas' | 'gpu' | 'gpu-webgl2';
 type Backend = 'auto' | 'webgpu' | 'webgl2';
 type CreateChart = (el: HTMLElement, spec: object) => unknown;
+type Curve = 'linear' | 'step' | 'monotone';
 
 const RENDERERS: readonly Renderer[] = ['canvas', 'gpu', 'gpu-webgl2'];
 const BACKENDS: readonly Backend[] = ['auto', 'webgpu', 'webgl2'];
@@ -10,6 +14,7 @@ const container = document.getElementById('chart')!;
 const specInput = document.getElementById('spec') as HTMLTextAreaElement;
 const specError = document.getElementById('spec-error')!;
 const status = document.getElementById('status')!;
+const curveSelect = document.getElementById('curve') as HTMLSelectElement;
 const radios = [...document.querySelectorAll<HTMLInputElement>('#renderer input[name="renderer"]')];
 
 const params = new URLSearchParams(location.search);
@@ -18,7 +23,15 @@ let renderer: Renderer = RENDERERS.includes(askedRenderer as Renderer) ? (askedR
 const gpuBackendParam = params.get('gpuBackend');
 const gpuBackendOverride = BACKENDS.includes(gpuBackendParam as Backend) ? (gpuBackendParam as Backend) : undefined;
 
-let lastValidSpec: object = {};
+/** `line-3x20`: x 0..19, y = walk(20) three times on one seed-42 generator. */
+function line3x20(): object {
+  const gen = new Gen(42);
+  const x = Array.from({ length: 20 }, (_, i) => i);
+  const series = ['a', 'b', 'c'].map((id) => ({ id, data: { x, y: Array.from(walk(gen, 20)) } }));
+  return { type: 'line', x: { field: 'x' }, y: { field: 'y' }, series };
+}
+
+let lastValidSpec: object = line3x20();
 let observer: MutationObserver | undefined;
 /** The one init({ gpu }) call of this page load, and the gpu package's createChart. */
 let gpuReady: Promise<CreateChart> | undefined;
@@ -36,6 +49,7 @@ function gpuBackend(): Backend {
 function loadGpu(): Promise<CreateChart> {
   gpuReady ??= import('@wasmchart/gpu').then(async (gpu) => {
     await gpu.init({ gpu: { backend: gpuBackend() } });
+    gpu.register(gpu.line);
     return gpu.createChart;
   });
   return gpuReady;
@@ -59,17 +73,21 @@ async function render(spec: object): Promise<void> {
       return;
     }
   } else {
-    createChart = (await import('@wasmchart/canvas')).createChart;
+    const canvasPkg = await import('@wasmchart/canvas');
+    canvasPkg.register(canvasPkg.line);
+    createChart = canvasPkg.createChart;
   }
   if (pkg !== (renderer === 'canvas' ? 'canvas' : 'gpu')) return; // switched again meanwhile
 
   observer?.disconnect();
   observer = undefined;
-  container.replaceChildren();
+  // No `destroy` before WART-36: a fresh div and a new createChart replace the old chart.
+  const host = document.createElement('div');
+  host.style.cssText = 'width: 100%; height: 100%';
+  container.replaceChildren(host);
   try {
-    createChart(container, spec);
+    createChart(host, spec);
   } catch (err) {
-    // Until WART-30 registers a chart, every spec ends here: show the ChartSpecError.
     specError.textContent = err instanceof Error ? err.message : String(err);
     setStatus(pkg, pkg === 'canvas' ? 'canvas2d' : 'pending');
     return;
@@ -102,6 +120,19 @@ function selectRenderer(next: Renderer): void {
   void render(lastValidSpec);
 }
 
+function syncCurveSelect(spec: object): void {
+  const curve = (spec as { curve?: unknown }).curve;
+  curveSelect.value = curve === 'step' || curve === 'monotone' ? curve : 'linear';
+}
+
+curveSelect.addEventListener('change', () => {
+  const spec = { ...lastValidSpec, curve: curveSelect.value as Curve };
+  lastValidSpec = spec;
+  specInput.value = JSON.stringify(spec);
+  specError.textContent = '';
+  void render(spec);
+});
+
 let debounce: ReturnType<typeof setTimeout> | undefined;
 specInput.addEventListener('input', () => {
   clearTimeout(debounce);
@@ -119,6 +150,7 @@ specInput.addEventListener('input', () => {
     }
     specError.textContent = '';
     lastValidSpec = spec;
+    syncCurveSelect(spec);
     void render(spec);
   }, 300);
 });
@@ -136,5 +168,7 @@ if (fixtureName !== null) {
     });
   }
   history.replaceState(null, '', writeUrl(renderer));
+  specInput.value = JSON.stringify(lastValidSpec);
+  syncCurveSelect(lastValidSpec);
   void render(lastValidSpec);
 }

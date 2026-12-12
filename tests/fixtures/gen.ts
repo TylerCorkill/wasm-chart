@@ -32,3 +32,17 @@ export class Gen {
     return lo + (hi - lo) * this.uniform();
   }
 }
+
+/**
+ * Random walk of `n` values: starts at 0 and adds one `normal()` per value, so the first value
+ * is the first normal. Same as `Gen::walk` in gen.rs (WART-30).
+ */
+export function walk(gen: Gen, n: number): Float64Array {
+  const out = new Float64Array(n);
+  let y = 0;
+  for (let i = 0; i < n; i++) {
+    y += gen.normal();
+    out[i] = y;
+  }
+  return out;
+}

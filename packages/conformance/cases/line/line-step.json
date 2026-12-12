@@ -1,0 +1,2 @@
+{ "name": "line-step", "width": 640, "height": 400, "dpr": [1, 2],
+  "scene": "tests/snapshots/scene__line-step.snap.json" }

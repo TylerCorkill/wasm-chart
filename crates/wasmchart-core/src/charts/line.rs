@@ -1,13 +1,115 @@
 //! The line chart's data-space stage (WART-29): per-series x/y arrays, runs split at missing
-//! values, x ordering, the resolved x scale and the domains. WART-30 wraps these in
-//! `impl ChartKind for Line`.
+//! values, x ordering, the resolved x scale and the domains; and (WART-30) `impl ChartKind for
+//! Line`, which draws each run as a path, or a dot when it is a single point.
 
 use std::ops::Range;
 
-use super::{ChartError, ChartWarning, Domains, Transformed};
+use super::{
+    AxesOptions, AxisOptions, ChartError, ChartKind, ChartWarning, Domains, MarkCtx, Transformed,
+};
 use crate::data::{Column, DataSet};
-use crate::spec::{LineSpec, ScaleKind};
+use crate::scene::{Cap, Curve, HitRef, Join, Mark, PointStyle, Pt, Stroke};
+use crate::spec::{CommonSpec, CurveKind, LineSpec, ScaleKind};
 use crate::warnings::LOG_NON_POSITIVE;
+
+/// Radius in CSS px of the dot drawn for a run of one point (P14).
+const DOT_RADIUS: f32 = 3.0;
+
+impl From<CurveKind> for Curve {
+    fn from(k: CurveKind) -> Curve {
+        match k {
+            CurveKind::Linear => Curve::Linear,
+            CurveKind::Step => Curve::Step,
+            CurveKind::Monotone => Curve::Monotone,
+        }
+    }
+}
+
+/// The line chart.
+pub struct Line;
+
+impl ChartKind for Line {
+    type Spec = LineSpec;
+    type Derived = LineDerived;
+
+    fn common(spec: &LineSpec) -> &CommonSpec {
+        &spec.common
+    }
+
+    fn axes(spec: &LineSpec, d: &LineDerived) -> AxesOptions {
+        AxesOptions {
+            x: AxisOptions {
+                scale: d.x_scale,
+                utc: spec.x.utc.unwrap_or(false),
+                title: spec.x.label.clone(),
+                grid: spec.x.grid,
+            },
+            y: AxisOptions {
+                scale: y_scale(spec),
+                utc: false,
+                title: spec.y.label.clone(),
+                grid: spec.y.grid,
+            },
+        }
+    }
+
+    fn transform(
+        spec: &LineSpec,
+        data: &[DataSet],
+    ) -> Result<Transformed<LineDerived>, ChartError> {
+        transform(spec, data)
+    }
+
+    fn domains(spec: &LineSpec, d: &LineDerived) -> Domains {
+        domains(spec, d)
+    }
+
+    fn marks(spec: &LineSpec, d: &LineDerived, cx: &MarkCtx) -> Vec<Mark> {
+        let curve = Curve::from(spec.curve.unwrap_or(CurveKind::Linear));
+        // WART-31 replaces palette[0] with per-series colours.
+        let color = cx.theme.palette[0];
+        let stroke = Stroke {
+            color,
+            width: cx.theme.series_width,
+            dash: None,
+            join: Join::Round,
+            cap: Cap::Round,
+            snap: false,
+        };
+        let mut marks = Vec::new();
+        for (s, series) in d.series.iter().enumerate() {
+            for run in &series.runs {
+                let at = |i: usize| Pt {
+                    x: cx.x.map(series.x[i]) as f32,
+                    y: cx.y.map(series.y[i]) as f32,
+                };
+                let hit = Some(HitRef {
+                    series: s as u32,
+                    index: run.start as u32,
+                });
+                if run.len() >= 2 {
+                    marks.push(Mark::Path {
+                        pts: run.clone().map(at).collect(),
+                        curve,
+                        stroke: stroke.clone(),
+                        hit,
+                    });
+                } else if run.len() == 1 {
+                    marks.push(Mark::Point {
+                        at: at(run.start),
+                        radius: DOT_RADIUS,
+                        style: PointStyle {
+                            fill: color,
+                            stroke: None,
+                        },
+                        hit,
+                    });
+                }
+            }
+        }
+        marks
+    }
+}
 
 /// What `transform` computes; `series[i]` lines up with `spec.series[i]`.
 #[derive(Debug, Clone, PartialEq)]
