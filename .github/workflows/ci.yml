@@ -65,6 +65,15 @@ jobs:
       - name: Build the benchmark's wasm (its typecheck imports the generated glue)
         run: node bench/ts-vs-wasm/scripts/build.mjs
       - run: pnpm typecheck
+      - name: Cache twiggy (pinned, WART-43)
+        id: twiggy
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/twiggy
+          key: twiggy-0.8.0-${{ runner.os }}
+      - name: Install twiggy (the trim size test needs it)
+        if: steps.twiggy.outputs.cache-hit != 'true'
+        run: cargo install twiggy --version 0.8.0 --locked
       - run: pnpm test
       - run: pnpm check:ssr
       - name: Generated spec types are up to date (WART-12)

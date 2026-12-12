@@ -13,6 +13,15 @@ describe('defineChart', () => {
     expect(def.marker).toBe('wasmchart:chart:dummy');
   });
 
+  test('accepts a marker that equals wasmchart:chart:<type> and rejects any other (X4)', () => {
+    const def = defineChart('dummy', vi.fn(), { a11yName: 'Dummy chart', marker: 'wasmchart:chart:dummy' });
+    expect(def.marker).toBe('wasmchart:chart:dummy');
+    const bad = () =>
+      defineChart('dummy', vi.fn(), { a11yName: 'Dummy chart', marker: 'wasmchart:chart:other' as 'wasmchart:chart:dummy' });
+    expect(bad).toThrow(TypeError);
+    expect(bad).toThrow("marker must be 'wasmchart:chart:dummy'");
+  });
+
   test('a missing, empty or blank a11yName throws', () => {
     const message = 'wasmchart: defineChart requires a11yName';
     for (const options of [undefined, {}, { a11yName: '' }, { a11yName: '  ' }, { a11yName: 3 }]) {
