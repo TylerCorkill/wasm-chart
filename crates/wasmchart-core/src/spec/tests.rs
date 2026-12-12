@@ -443,7 +443,7 @@ fn line_bad_colour() {
 #[test]
 fn line_unlisted_values_are_accepted() {
     line(with(line_example(), |v| {
-        v["series"][0]["id"] = json!("");
+        // An empty series id is rejected by WART-29's rule (charts::line_validate).
         v["series"][0]["name"] = json!("");
         v["x"]["field"] = json!("t");
         v["title"] = json!("");

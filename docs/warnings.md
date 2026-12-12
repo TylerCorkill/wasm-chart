@@ -7,3 +7,4 @@ Rust-emitted codes are constants in `crates/wasmchart-core/src/warnings.rs`.
 | Code | Message | When | Added by |
 | --- | --- | --- | --- |
 | W000 | test warning | Dummy chart with warn: true (tests only) | WART-28 |
+| W010 | <k> values ≤ 0 on a log axis drawn as gaps | a line point is ≤ 0 on a log axis | WART-29 |
