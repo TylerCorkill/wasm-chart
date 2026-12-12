@@ -25,3 +25,11 @@ mod tests {
         assert!(!VERSION.is_empty());
     }
 }
+
+#[cfg(test)]
+mod deliberate_failure {
+    #[test]
+    fn fails() {
+        assert_eq!(1, 2);
+    }
+}
