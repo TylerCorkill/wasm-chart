@@ -8,6 +8,8 @@ use wasm_bindgen::prelude::*;
 
 mod data;
 pub use data::{DataSetBuilder, DataSetHandle};
+mod spec;
+pub use spec::parse_spec;
 
 mod zone;
 #[cfg(feature = "fixtures")]
