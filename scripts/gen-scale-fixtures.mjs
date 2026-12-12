@@ -1,4 +1,4 @@
-// Generates crates/wasmchart-core/tests/fixtures/scale/{linear,log}.json from d3.
+// Generates crates/wasmchart-core/tests/fixtures/scale/{linear,log,band}.json from d3.
 //
 // Regenerate (not run in CI; the fixtures are committed):
 //
@@ -18,7 +18,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { scaleLinear, scaleLog } from "d3-scale";
+import { scaleBand, scaleLinear, scaleLog } from "d3-scale";
 import { precisionFixed } from "d3-format";
 import { format } from "d3-format";
 import { tickStep } from "d3-array";
@@ -180,7 +180,48 @@ for (const c of [5, 10]) {
   log.push(logCase([100, 1], H, c));
 }
 
+// Band cases: one parameter varied at a time, plus combinations. `ticks` is
+// scale(key) + bandwidth / 2 per unique key (d3 has no band ticks).
+function bandCase(domain, range, opts = {}) {
+  const s = scaleBand().domain(domain).range(range);
+  if (opts.paddingInner !== undefined) s.paddingInner(opts.paddingInner);
+  if (opts.paddingOuter !== undefined) s.paddingOuter(opts.paddingOuter);
+  if (opts.align !== undefined) s.align(opts.align);
+  if (opts.round !== undefined) s.round(opts.round);
+  const keys = s.domain();
+  return {
+    domain,
+    range,
+    paddingInner: opts.paddingInner ?? 0,
+    paddingOuter: opts.paddingOuter ?? 0,
+    align: opts.align ?? 0.5,
+    round: opts.round ?? false,
+    bandwidth: s.bandwidth(),
+    step: s.step(),
+    positions: keys.map((k) => s(k)),
+    ticks: keys.map((k) => ({ value: s(k) + s.bandwidth() / 2, label: k })),
+  };
+}
+const keysN = (n) => Array.from({ length: n }, (_, i) => `k${i}`);
+const band = [
+  ...[1, 3, 10].map((n) => bandCase(keysN(n), W)),
+  ...[0.1, 0.5, 1].map((p) => bandCase(keysN(3), W, { paddingInner: p })),
+  ...[0.5, 2].map((p) => bandCase(keysN(3), W, { paddingOuter: p })),
+  ...[0, 1].map((a) => bandCase(keysN(3), W, { paddingOuter: 0.5, align: a })),
+  bandCase(keysN(5), [0, 503.7], { round: true }),
+  bandCase(keysN(5), [0, 503.7], { round: false }),
+  bandCase(keysN(7), [0, 503.7], { round: true, paddingInner: 0.2, paddingOuter: 0.5 }),
+  bandCase(keysN(7), [0, 503.7], { round: true, paddingInner: 0.3, align: 0.2 }),
+  bandCase(keysN(4), [500, 0]),
+  bandCase(keysN(4), [500, 0], { paddingInner: 0.2, paddingOuter: 1, align: 0 }),
+  bandCase(keysN(4), [503.7, 0], { round: true, paddingInner: 0.1 }),
+  bandCase([], W),
+  bandCase(["a", "b", "a", "c", "b"], W, { paddingInner: 0.25 }),
+  bandCase(keysN(6), W, { paddingInner: 0.2, paddingOuter: 0.3, align: 0.8 }),
+];
+
 mkdirSync(outDir, { recursive: true });
+writeFileSync(join(outDir, "band.json"), JSON.stringify(band, null, 1) + "\n");
 writeFileSync(join(outDir, "linear.json"), JSON.stringify(linear, null, 1) + "\n");
 writeFileSync(join(outDir, "log.json"), JSON.stringify(log, null, 1) + "\n");
 console.log(`linear: ${linear.length} cases, log: ${log.length} cases -> ${outDir}`);

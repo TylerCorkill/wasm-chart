@@ -5,11 +5,13 @@
 //! port of d3 (`d3-array` `ticks`/`nice`, `d3-scale` `scaleLog`), so d3 output
 //! is the reference for the committed fixtures in `tests/fixtures/scale/`.
 
+pub mod band;
 mod format;
 mod linear;
 mod log;
 mod ticks;
 
+pub use band::BandScale;
 pub use format::format_ticks;
 pub use linear::LinearScale;
 pub use log::LogScale;
