@@ -14,10 +14,22 @@ use crate::gpu_pref::{self, Pref};
 
 thread_local! {
     /// One renderer per canvas, so buffers are reused across calls.
-    static RENDERERS: RefCell<Vec<(HtmlCanvasElement, Rc<RefCell<GpuRenderer>>)>> =
-        const { RefCell::new(Vec::new()) };
+    static RENDERERS: RefCell<Vec<Entry>> = const { RefCell::new(Vec::new()) };
     /// Stats and backend of the last frame of the most recently used renderer.
     static LAST: Cell<Option<(FrameStats, Backend)>> = const { Cell::new(None) };
+}
+
+/// A canvas, its renderer and the CPU time of its last `render` call in ms (WART-26).
+struct Entry {
+    canvas: HtmlCanvasElement,
+    renderer: Rc<RefCell<GpuRenderer>>,
+    last_ms: Cell<f64>,
+}
+
+fn now_ms() -> f64 {
+    web_sys::window()
+        .and_then(|w| w.performance())
+        .map_or(0.0, |p| p.now())
 }
 
 fn pref() -> BackendPref {
@@ -33,15 +45,16 @@ fn cached(canvas: &HtmlCanvasElement) -> Option<Rc<RefCell<GpuRenderer>>> {
     RENDERERS.with(|r| {
         r.borrow()
             .iter()
-            .find(|(c, _)| AsRef::<JsValue>::as_ref(c) == key)
-            .map(|(_, renderer)| Rc::clone(renderer))
+            .find(|e| AsRef::<JsValue>::as_ref(&e.canvas) == key)
+            .map(|e| Rc::clone(&e.renderer))
     })
 }
 
 /// Renders a scene (JSON) onto `canvas` at `css_w` x `css_h` CSS px and `dpr` through wgpu.
 ///
-/// The backend preference stored by `set_gpu_backend_pref` is read only when `canvas` gets its
-/// renderer, which is then cached. Rejects with an `Error` whose message is the `Debug` form of
+/// The backend preference stored by `set_gpu_backend_pref` is read only by the first renderer of
+/// the page (the backend is page-level); every renderer is cached per canvas and shares the
+/// page's one device (WART-26). Rejects with an `Error` whose message is the `Debug` form of
 /// the `RenderError` (for example `WebGpuUnavailable`).
 #[wasm_bindgen]
 pub async fn fixture_render_gpu(
@@ -64,12 +77,30 @@ pub async fn fixture_render_gpu(
                 r.set_capture(true);
             }
             let r = Rc::new(RefCell::new(r));
-            RENDERERS.with(|all| all.borrow_mut().push((canvas, Rc::clone(&r))));
+            RENDERERS.with(|all| {
+                all.borrow_mut().push(Entry {
+                    canvas,
+                    renderer: Rc::clone(&r),
+                    last_ms: Cell::new(0.0),
+                });
+            });
             r
         }
     };
     let mut r = renderer.borrow_mut();
+    let t0 = now_ms();
     r.render(&scene, Size { w: css_w, h: css_h }, dpr);
+    let ms = now_ms() - t0;
+    RENDERERS.with(|all| {
+        let key: &JsValue = r.canvas().as_ref();
+        if let Some(e) = all
+            .borrow()
+            .iter()
+            .find(|e| AsRef::<JsValue>::as_ref(&e.canvas) == key)
+        {
+            e.last_ms.set(ms);
+        }
+    });
     LAST.with(|l| l.set(Some((r.stats(), r.backend()))));
     Ok(())
 }
@@ -89,6 +120,18 @@ pub fn fixture_gpu_stats() -> JsValue {
     set("instances", stats.instances.into());
     set("backend", backend.as_str().into());
     obj.into()
+}
+
+/// CPU milliseconds of the last `fixture_render_gpu` call of every canvas, one entry per canvas in
+/// the order the canvases first rendered: a frame that re-renders all charts replaces all of them.
+/// The time covers the synchronous `render` only: on WebGL2 that is resize, draw, submit and both
+/// bitmap transfers; on WebGPU it is the render alone. There is no GPU wait. Empty before any
+/// chart rendered.
+#[wasm_bindgen]
+pub fn fixture_gpu_timings() -> js_sys::Float64Array {
+    let times: Vec<f64> =
+        RENDERERS.with(|all| all.borrow().iter().map(|e| e.last_ms.get()).collect());
+    js_sys::Float64Array::from(times.as_slice())
 }
 
 /// The last frame drawn on `canvas` as `{ width, height, data }` (`data` is RGBA bytes, rows
