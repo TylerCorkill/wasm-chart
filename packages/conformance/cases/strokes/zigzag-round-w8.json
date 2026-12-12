@@ -1,0 +1,71 @@
+{
+  "name": "zigzag-round-w8",
+  "width": 160,
+  "height": 120,
+  "dpr": [
+    1,
+    2
+  ],
+  "tolerance": {
+    "maxDiffRatio": 0.0015,
+    "why": "Tighter than the 0.5% default: on 160x120 a missing join or cap costs 50 to 100 px at 1x, which 0.5% (96 px) would let through. Correct renderers differ from the SVG by under 10 px."
+  },
+  "scene": {
+    "size": {
+      "w": 160,
+      "h": 120
+    },
+    "background": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "marks": [
+      {
+        "kind": "path",
+        "pts": [
+          {
+            "x": 39.88,
+            "y": 46
+          },
+          {
+            "x": 39.88,
+            "y": 74
+          },
+          {
+            "x": 53.88,
+            "y": 49.75
+          },
+          {
+            "x": 67.88,
+            "y": 74
+          },
+          {
+            "x": 92.12,
+            "y": 60
+          },
+          {
+            "x": 120.12,
+            "y": 60
+          }
+        ],
+        "curve": "linear",
+        "stroke": {
+          "color": {
+            "r": 0,
+            "g": 114,
+            "b": 178,
+            "a": 255
+          },
+          "width": 8,
+          "dash": null,
+          "join": "round",
+          "cap": "butt",
+          "snap": false
+        },
+        "hit": null
+      }
+    ]
+  }
+}

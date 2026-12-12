@@ -10,7 +10,7 @@ pub struct GrowBuffer {
 /// Smallest buffer ever created, in bytes.
 const MIN_SIZE: u64 = 256;
 
-/// The capacity to allocate for `needed` bytes: the next power of two (at least [`MIN_SIZE`]),
+/// The capacity to allocate for `needed` bytes: the next power of two (at least 256 bytes),
 /// capped at `max` rounded down to a multiple of 4. `needed` itself is never exceeded by the cap
 /// because callers keep every chunk within `max`.
 pub fn capacity_for(needed: u64, max: u64) -> u64 {

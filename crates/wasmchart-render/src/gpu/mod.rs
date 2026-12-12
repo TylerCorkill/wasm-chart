@@ -1,15 +1,15 @@
-//! GPU renderer: draws a [`Scene`](wasmchart_core::scene::Scene) through wgpu on WebGPU or, when
+//! GPU renderer: draws a `wasmchart_core::scene::Scene` through wgpu on WebGPU or, when
 //! WebGPU is missing, WebGL2.
 //!
 //! # Batching
 //!
-//! [`batch::build`] walks `scene.marks` in order and sorts each mark into one of three
+//! [`build`](crate::gpu::batch::build) walks `scene.marks` in order and sorts each mark into one of four
 //! pipelines, so a chart costs a handful of draw calls however many marks it has:
 //!
 //! | Mark | Pipeline | Instances |
 //! |---|---|---|
 //! | `Rect` | rect | 1 |
-//! | `Path` (after `scene::flatten`) | segment | points − 1 |
+//! | `Path` (after `scene::flatten`) | segment, join | points − 1 segments, one join per corner |
 //! | `Line` | segment | 1 (snapped on the CPU when `stroke.snap`) |
 //! | `Point` | point | 1 |
 //! | `Text` | none (the DOM label layer draws it) | 0 |
@@ -22,13 +22,17 @@
 //! drawing its own slice of it. Instance data is split into several buffers only when it would
 //! exceed the device's `max_buffer_size`; a run that crosses such a boundary costs extra draws.
 //!
+//! A run of Path and Line marks is two draws: its segments, then its joins and round caps (see the
+//! `stroke` module), plus one more per extra 64 distinct dash patterns in the frame.
+//!
 //! # Instance layouts (little endian, colours straight RGBA8, lengths in CSS px)
 //!
-//! - [`batch::RectInstance`], 20 bytes: `x, y, w, h: f32`, `color: u32`.
-//! - [`batch::SegmentInstance`], 24 bytes: `ax, ay, bx, by, width: f32`, `color: u32`. A
-//!   butt-capped quad; joins and dashes arrive with WART-25, so dashes draw solid and Path
-//!   vertices show notches.
-//! - [`batch::PointInstance`], 24 bytes: `x, y, radius, stroke_width: f32`, `fill, stroke: u32`.
+//! - [`RectInstance`](crate::gpu::batch::RectInstance), 20 bytes: `x, y, w, h: f32`, `color: u32`.
+//! - [`SegmentInstance`](crate::gpu::batch::SegmentInstance), 36 bytes: `ax, ay, bx, by, width: f32`, `color: u32`,
+//!   `dist_start: f32`, `flags`, `dash: u32`. A quad from `a` to `b`, butt-capped unless the
+//!   flags extend it, discarded where its dash pattern has a gap.
+//! - [`JoinInstance`](crate::gpu::stroke::JoinInstance), 44 bytes: a join or round cap, drawn as 24 triangles.
+//! - [`PointInstance`](crate::gpu::batch::PointInstance), 24 bytes: `x, y, radius, stroke_width: f32`, `fill, stroke: u32`.
 //!   A quad of side `2 * (radius + stroke_width / 2) + 1`; the fragment shader fills inside the
 //!   radius, strokes the band `|d - radius| <= stroke_width / 2` and discards the rest. A Point
 //!   without a stroke has `stroke_width = 0` and `stroke = fill`.
@@ -47,6 +51,7 @@ pub mod buffers;
 pub mod pipelines;
 #[cfg(target_arch = "wasm32")]
 pub mod shared;
+pub mod stroke;
 
 /// Which backend the caller wants; the string form is what `init({ gpu: { backend } })` stores.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -119,6 +124,7 @@ mod renderer {
     use super::buffers::GrowBuffer;
     use super::pipelines::{Pipelines, UNIFORM_SIZE};
     use super::shared::{GpuShared, context_as, pick_format, sample_count_for, surface_config};
+    use super::stroke::DASH_TABLE_BYTES;
     use super::{Backend, BackendPref, FrameStats};
     use crate::{RenderError, Renderer};
 
@@ -136,7 +142,10 @@ mod renderer {
         pipelines: Rc<Pipelines>,
         uniform: wgpu::Buffer,
         globals: wgpu::BindGroup,
-        buffers: [Vec<GrowBuffer>; 3],
+        buffers: [Vec<GrowBuffer>; 4],
+        /// One dash table and its bind group per 64 distinct dash patterns of a frame; there is
+        /// always at least one, which solid strokes bind without reading.
+        dashes: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
         stats: FrameStats,
         reported: bool,
         /// Whether the surface can be copied from (`COPY_SRC`).
@@ -319,7 +328,8 @@ mod renderer {
                 pipelines,
                 uniform,
                 globals,
-                buffers: [Vec::new(), Vec::new(), Vec::new()],
+                buffers: [Vec::new(), Vec::new(), Vec::new(), Vec::new()],
+                dashes: Vec::new(),
                 stats: FrameStats::default(),
                 reported: false,
                 can_capture,
@@ -535,6 +545,28 @@ mod renderer {
                 bytes[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
             }
             queue.write_buffer(&self.uniform, 0, &bytes);
+            for i in 0..batches.dashes.batches().max(1) {
+                if self.dashes.len() <= i {
+                    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("wasmchart dashes"),
+                        size: DASH_TABLE_BYTES as u64,
+                        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    });
+                    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("wasmchart dashes"),
+                        layout: &self.pipelines.dash_layout,
+                        entries: &[wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: buffer.as_entire_binding(),
+                        }],
+                    });
+                    self.dashes.push((buffer, group));
+                }
+                if i < batches.dashes.batches() {
+                    queue.write_buffer(&self.dashes[i].0, 0, &batches.dashes.table_bytes(i));
+                }
+            }
 
             if let Some(c) = &mut self.capture {
                 let padded_row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
@@ -607,8 +639,12 @@ mod renderer {
                     let to = from + u64::from(d.count) * stride;
                     pass.set_pipeline(self.pipelines.get(d.kind));
                     pass.set_bind_group(0, &self.globals, &[]);
+                    if matches!(d.kind, Kind::Segment | Kind::Join) {
+                        let table = d.dash_batch.unwrap_or(0) as usize;
+                        pass.set_bind_group(1, &self.dashes[table].1, &[]);
+                    }
                     pass.set_vertex_buffer(0, buffer.slice(from..to));
-                    pass.draw(0..4, 0..d.count);
+                    pass.draw(0..d.kind.vertices(), 0..d.count);
                 }
             }
             if let Some(c) = &self.capture {

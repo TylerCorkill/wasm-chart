@@ -156,6 +156,10 @@ for (const c of loadCases()) {
           const diff = new PNG({ width: a.width, height: a.height });
           const mismatched = pixelmatch(a.data, e.data, diff.data, a.width, a.height, { threshold, includeAA: false });
           const ratio = mismatched / (a.width * a.height);
+          testInfo.annotations.push({
+            type: 'mismatch',
+            description: `${mismatched} px, ${((ratio / maxDiffRatio) * 100).toFixed(0)}% of the budget`,
+          });
           if (ratio > maxDiffRatio) {
             const dir = join(RESULTS, c.name, `${project}-${pkg}@${dpr}`);
             save(dir, { 'actual.png': actual, 'expected.png': expected, 'diff.png': PNG.sync.write(diff) });
