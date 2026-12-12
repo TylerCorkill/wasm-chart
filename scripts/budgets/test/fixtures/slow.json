@@ -1,0 +1,10 @@
+{
+  "canvas-wasm-gzip": 900,
+  "gpu-wasm-gzip": 1900,
+  "canvas-wasm-trimmed-line": 4100,
+  "canvas-wasm-trimmed-line:full-raw": 5000,
+  "canvas-wasm-trimmed-line:histogram-retained": 1000,
+  "line-first-draw-10k:canvas:dpr1": 9,
+  "line-redraw-1m:gpu-webgpu:dpr1": 25,
+  "bin-1m:default": 63
+}
