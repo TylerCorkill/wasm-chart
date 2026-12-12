@@ -25,6 +25,8 @@ export function createChartFactory<E extends Glue>(cfg: {
   loader: Loader<E>;
   makeHandle: MakeHandle<E>;
   makeHandleSync?: (wasm: E, canvas: HTMLCanvasElement) => WasmHandle;
+  /** Extra functions on every chart's test hook (X7). */
+  testHooks?: Record<string, () => void>;
 }): (el: HTMLElement, spec: ChartSpec) => Chart {
   return function createChart(el: HTMLElement, spec: ChartSpec): Chart {
     if (!(typeof HTMLElement !== 'undefined' && el instanceof HTMLElement)) {

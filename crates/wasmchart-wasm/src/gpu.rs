@@ -61,4 +61,37 @@ impl Handle {
     pub fn backend(&self) -> String {
         self.renderer.backend().as_str().to_string()
     }
+
+    /// Moves this chart onto the page's current device after a loss (WART-40). Nothing is
+    /// drawn; the chart keeps its built scene, so the next `render` draws it again without
+    /// running the pipeline. Throws when the page has no usable device.
+    pub fn gpu_rebind(&mut self) -> Result<(), JsError> {
+        self.renderer.rebind().map_err(error)
+    }
+}
+
+/// The page's shared `GPUDevice` (WebGPU), or `null` on WebGL2 and before the first chart.
+/// Page-level: the JS glue attaches its `lost` listener to it (WART-40).
+#[wasm_bindgen]
+pub fn gpu_shared_device() -> JsValue {
+    GpuShared::current()
+        .and_then(|s| s.webgpu_device())
+        .unwrap_or(JsValue::NULL)
+}
+
+/// The shared WebGL2 `OffscreenCanvas`, or `null` on WebGPU and before the first chart. The JS
+/// glue listens for `webglcontextlost` and `webglcontextrestored` on it (WART-40).
+#[wasm_bindgen]
+pub fn gpu_shared_gl_canvas() -> JsValue {
+    GpuShared::current()
+        .and_then(|s| s.gl_canvas())
+        .map_or(JsValue::NULL, JsValue::from)
+}
+
+/// One recovery attempt after a device or context loss: rebuilds the page's shared GPU state on
+/// the same backend (never switching, X9). Resolves to whether it worked; the JS glue counts
+/// attempts, then calls `gpu_rebind` and `render` on every live chart.
+#[wasm_bindgen]
+pub async fn gpu_recover() -> bool {
+    GpuShared::recover().await.is_ok()
 }

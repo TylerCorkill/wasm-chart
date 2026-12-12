@@ -40,7 +40,10 @@ mod gpu_shared;
 #[cfg(all(feature = "gpu", target_arch = "wasm32"))]
 mod spike_gpu;
 #[cfg(all(feature = "gpu", target_arch = "wasm32"))]
-pub use gpu::{gpu_handle_new, gpu_handle_new_sync, set_gpu_backend_pref};
+pub use gpu::{
+    gpu_handle_new, gpu_handle_new_sync, gpu_recover, gpu_shared_device, gpu_shared_gl_canvas,
+    set_gpu_backend_pref,
+};
 
 #[cfg(all(feature = "fixtures", feature = "gpu", target_arch = "wasm32"))]
 mod fixture_gpu;
