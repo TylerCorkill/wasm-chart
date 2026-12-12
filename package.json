@@ -14,13 +14,19 @@
     "check:dist": "node scripts/check-dist.mjs",
     "check:ssr": "node scripts/ssr-import-check.mjs",
     "spike:wgpu": "pnpm --filter wasmchart-spike-wgpu exec node check.mjs",
-    "bench:ts-vs-wasm": "node bench/ts-vs-wasm/scripts/build.mjs && pnpm --filter wasmchart-bench-ts-vs-wasm exec vite build && pnpm --filter wasmchart-bench-ts-vs-wasm exec vite preview --port 4180 --strictPort"
+    "bench:ts-vs-wasm": "node bench/ts-vs-wasm/scripts/build.mjs && pnpm --filter wasmchart-bench-ts-vs-wasm exec vite build && pnpm --filter wasmchart-bench-ts-vs-wasm exec vite preview --port 4180 --strictPort",
+    "test:browser": "playwright test",
+    "smoke:serve": "vite build tests/smoke-ci && vite preview tests/smoke-ci"
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",
+    "@playwright/test": "1.65.2",
+    "@wasmchart/canvas": "workspace:*",
+    "@wasmchart/gpu": "workspace:*",
     "binaryen": "132.0.0",
     "tsup": "9.0.0",
     "typescript": "6.0.3",
+    "vite": "8.4.1",
     "vitest": "5.1.2"
   }
 }
