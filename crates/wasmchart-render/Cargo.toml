@@ -9,11 +9,12 @@ version.workspace = true
 [features]
 default = []
 canvas = []
-wgpu = []
+wgpu = ["dep:wgpu"]
 svg = []
 
 [dependencies]
 wasmchart-core = { path = "../wasmchart-core" }
+wgpu = { version = "=31.0.0", default-features = false, features = ["webgpu", "webgl"], optional = true }
 
 [lints]
 workspace = true
