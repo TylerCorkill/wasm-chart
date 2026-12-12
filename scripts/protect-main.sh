@@ -3,7 +3,7 @@
 # Needs a gh login with admin rights on the repo.
 set -euo pipefail
 REPO="TylerCorkill/wasm-chart"
-CHECKS=("rust" "build" "browser (chromium-webgl2)" "browser (chromium-webgpu)")
+CHECKS=("rust" "build" "browser (chromium-webgl2)" "browser (chromium-webgpu)" "cli-turbopack")
 # browser (chromium-webgpu) is gating: the runner found a WebGPU adapter in 3 consecutive runs.
 
 contexts=$(printf '%s\n' "${CHECKS[@]}" | jq -R . | jq -s -c .)
