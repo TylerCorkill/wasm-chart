@@ -55,7 +55,7 @@ pub struct AxisSpec {
     pub label: Option<String>,
     /// Include zero in the domain.
     #[cfg_attr(feature = "ts", tsify(optional))]
-    pub zero: Option<bool>,
+    pub zero_base: Option<bool>,
     /// Format and tick time in UTC instead of local time (only with a time scale).
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub utc: Option<bool>,
