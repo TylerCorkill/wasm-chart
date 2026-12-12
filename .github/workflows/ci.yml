@@ -30,6 +30,7 @@ jobs:
       - run: cargo clippy -p wasmchart-wasm --target wasm32-unknown-unknown --features canvas -- -D warnings
       - run: cargo clippy -p wasmchart-wasm --target wasm32-unknown-unknown --features gpu -- -D warnings
       - run: cargo test --workspace
+      - run: TZ=America/New_York cargo test -p wasmchart-core --test time_local
       - run: scripts/check-core-deps.sh
 
   build:
