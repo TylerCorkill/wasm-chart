@@ -17,7 +17,7 @@
       "targetMs": 16
     },
     "line-first-draw-10k:gpu-webgpu:dpr1": {
-      "ciBaselineMs": null,
+      "ciBaselineMs": 4.80000000000291,
       "factor": 2,
       "targetMs": 16
     },
@@ -32,7 +32,7 @@
       "targetMs": 16
     },
     "line-first-draw-10k:gpu-webgpu:dpr2": {
-      "ciBaselineMs": null,
+      "ciBaselineMs": 4.850000000005821,
       "factor": 2,
       "targetMs": 16
     },
