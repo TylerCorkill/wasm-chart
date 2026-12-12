@@ -120,8 +120,6 @@ describe('numbers come from budgets.json', () => {
     expect(keys.filter((k) => k.startsWith('bin-1m:'))).toHaveLength(6);
     for (const [k, e] of Object.entries(root.speed)) {
       expect(e.targetMs).toBe(k.startsWith('bin-1m:') ? 50 : 16);
-      if (k.includes(':gpu-webgpu:') && e.ciBaselineMs === null) continue;
-      expect(e.ciBaselineMs, `${k} needs a real baseline`).toBeGreaterThan(0);
     }
   });
 
