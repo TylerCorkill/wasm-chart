@@ -40,6 +40,18 @@ impl Gen {
     pub fn range(&mut self, lo: f64, hi: f64) -> f64 {
         lo + (hi - lo) * self.uniform()
     }
+
+    /// Random walk of `n` values: starts at 0 and adds one `normal()` per value, so the first
+    /// value is the first normal (WART-30).
+    pub fn walk(&mut self, n: usize) -> Vec<f64> {
+        let mut y = 0.0;
+        (0..n)
+            .map(|_| {
+                y += self.normal();
+                y
+            })
+            .collect()
+    }
 }
 
 fn stroke() -> Stroke {

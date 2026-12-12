@@ -4,6 +4,7 @@
 //! layer. Coordinates are CSS px (`f32`), origin top-left of the chart, y down;
 //! renderers apply the device pixel ratio.
 
+mod curve;
 mod geom;
 mod index;
 mod mark;
@@ -221,5 +222,89 @@ mod tests {
         let out = flatten(&pts, Curve::Linear);
         assert!(matches!(out, std::borrow::Cow::Borrowed(_)));
         assert_eq!(&*out, &pts);
+    }
+
+    fn pts(v: &[(f32, f32)]) -> Vec<Pt> {
+        v.iter().map(|&(x, y)| Pt::new(x, y)).collect()
+    }
+
+    #[test]
+    fn flatten_step_is_step_after() {
+        let p = pts(&[(0.0, 0.0), (1.0, 1.0), (2.0, 0.0)]);
+        assert_eq!(
+            &*flatten(&p, Curve::Step),
+            &pts(&[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (2.0, 1.0), (2.0, 0.0)])[..]
+        );
+    }
+
+    #[test]
+    fn flatten_short_inputs_are_unchanged() {
+        for curve in [Curve::Linear, Curve::Step, Curve::Monotone] {
+            for p in [pts(&[]), pts(&[(3.0, 4.0)])] {
+                let out = flatten(&p, curve);
+                assert!(matches!(out, std::borrow::Cow::Borrowed(_)));
+                assert_eq!(&*out, &p[..]);
+            }
+        }
+    }
+
+    #[test]
+    fn flatten_monotone_stays_inside_each_interval() {
+        let p = pts(&[(0.0, 0.0), (10.0, 10.0), (20.0, 0.0)]);
+        let out = flatten(&p, Curve::Monotone);
+        assert_eq!(out.len(), 33);
+        assert_eq!((out[0], out[16], out[32]), (p[0], p[1], p[2]));
+        for (i, w) in p.windows(2).enumerate() {
+            let (lo, hi) = (w[0].y.min(w[1].y), w[0].y.max(w[1].y));
+            for q in &out[16 * i..=16 * (i + 1)] {
+                assert!(
+                    q.y >= lo - 1e-4 && q.y <= hi + 1e-4,
+                    "{q:?} outside [{lo}, {hi}]"
+                );
+                assert!(q.x >= w[0].x && q.x <= w[1].x);
+            }
+        }
+        // d3 numbers: tangent 0 at the peak, 1.5 at the ends (dy/dx).
+        let slope = |a: Pt, b: Pt| f64::from(b.y - a.y) / f64::from(b.x - a.x);
+        assert!(slope(out[15], out[16]).abs() < 0.5);
+        assert!(slope(out[0], out[1]) > 1.0);
+    }
+
+    #[test]
+    fn flatten_monotone_two_points_is_a_straight_segment() {
+        let p = pts(&[(0.0, 0.0), (16.0, 8.0)]);
+        let out = flatten(&p, Curve::Monotone);
+        assert_eq!(out.len(), 17);
+        for (k, q) in out.iter().enumerate() {
+            assert!((f64::from(q.x) - k as f64).abs() < 1e-4);
+            assert!((f64::from(q.y) - k as f64 / 2.0).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn flatten_monotone_duplicate_x_has_no_nan() {
+        let p = pts(&[(0.0, 0.0), (5.0, 4.0), (5.0, 9.0), (10.0, 2.0), (10.0, 2.0)]);
+        let out = flatten(&p, Curve::Monotone);
+        assert_eq!(out.len(), 1 + 16 * 4);
+        assert!(out.iter().all(|q| q.is_finite()));
+        for (i, w) in p.windows(2).enumerate() {
+            let (lo, hi) = (w[0].y.min(w[1].y), w[0].y.max(w[1].y));
+            for q in &out[16 * i..=16 * (i + 1)] {
+                assert!(
+                    q.y >= lo - 1e-4 && q.y <= hi + 1e-4,
+                    "{q:?} outside [{lo}, {hi}]"
+                );
+                assert!(q.x >= w[0].x.min(w[1].x) && q.x <= w[0].x.max(w[1].x));
+            }
+        }
+    }
+
+    #[test]
+    fn curve_json_names() {
+        assert_eq!(serde_json::to_string(&Curve::Step).unwrap(), "\"step\"");
+        assert_eq!(
+            serde_json::to_string(&Curve::Monotone).unwrap(),
+            "\"monotone\""
+        );
     }
 }
