@@ -9,6 +9,10 @@ use wasm_bindgen::prelude::*;
 mod data;
 pub use data::{DataSetBuilder, DataSetHandle};
 
+mod zone;
+#[cfg(feature = "fixtures")]
+pub use zone::fixture_zone_offset_ms;
+
 /// Version of the wasm engine (placeholder export so every build has one real export).
 #[wasm_bindgen]
 pub fn version() -> String {

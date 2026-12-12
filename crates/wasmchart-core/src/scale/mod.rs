@@ -9,10 +9,14 @@ mod format;
 mod linear;
 mod log;
 mod ticks;
+mod time;
 
 pub use format::format_ticks;
 pub use linear::LinearScale;
 pub use log::LogScale;
+#[cfg(not(target_arch = "wasm32"))]
+pub use time::NativeLocal;
+pub use time::{FixedOffset, TimeScale, TimeZone, Utc};
 
 /// A tick position in data units with its display label.
 ///
