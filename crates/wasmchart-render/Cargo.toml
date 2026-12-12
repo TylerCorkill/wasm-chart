@@ -1,0 +1,19 @@
+[package]
+name = "wasmchart-render"
+description = "Renderers that draw a wasmchart Scene: Canvas2D, wgpu and SVG."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+version.workspace = true
+
+[features]
+default = []
+canvas = []
+wgpu = []
+svg = []
+
+[dependencies]
+wasmchart-core = { path = "../wasmchart-core" }
+
+[lints]
+workspace = true
