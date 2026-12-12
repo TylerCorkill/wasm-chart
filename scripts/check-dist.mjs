@@ -13,7 +13,7 @@ const REQUIRED = ['index.js', 'index.d.ts', 'element.js', 'element.d.ts', 'auto.
 const PRIVATE_NAME = '@wasmchart/api';
 // The generated spec types (WART-12).
 const SPEC_TYPES = ['ChartSpec', 'LineSpec', 'HistogramSpec', 'CommonSpec', 'AxisSpec', 'SeriesSpec', 'BinsSpec', 'BinMethod', 'ScaleKind', 'CurveKind', 'Normalize', 'ThemeName'];
-const PUBLIC_EXPORTS = ['init', 'InitOptions', 'VERSION', 'createChart', 'Chart', 'ChartDef', 'defineChart', 'histogram', 'line', 'register', 'ChartSpecError', 'DataInput', 'ColumnInput', 'DeepPartial', ...SPEC_TYPES];
+const PUBLIC_EXPORTS = ['init', 'InitOptions', 'VERSION', 'createChart', 'Chart', 'ChartDef', 'defineChart', 'histogram', 'line', 'register', 'ChartSpecError', 'DataInput', 'ColumnInput', 'DeepPartial', 'ChartItem', 'ChartLeaveEvent', 'ChartPointerEvent', 'HistogramBin', 'LineDatum', ...SPEC_TYPES];
 const FORBIDDEN_IN_TYPES = ['createLoader', 'createChartFactory', PRIVATE_NAME];
 
 function walk(dir) {

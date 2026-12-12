@@ -373,7 +373,7 @@ describe('replaceSpec and the hooks', () => {
   test('the symbol hooks are not enumerable', async () => {
     const { chart } = await ready();
     expect(Object.getOwnPropertySymbols(chart).length).toBe(2);
-    expect(Object.keys(chart).sort()).toEqual(['destroy', 'setData', 'update']);
+    expect(Object.keys(chart).sort()).toEqual(['destroy', 'on', 'setData', 'update']);
     for (const sym of Object.getOwnPropertySymbols(chart)) {
       expect(Object.getOwnPropertyDescriptor(chart, sym)!.enumerable).toBe(false);
     }

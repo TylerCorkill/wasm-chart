@@ -1,9 +1,10 @@
 //! The histogram chart (WART-34): WART-33's bins as one rect per non-empty bin, with y as count,
 //! density or percent.
 
+use super::hit::{BinItem, HistogramHit, HitCtx, HitResult};
 use super::{AxesOptions, AxisOptions, ChartError, ChartKind, Domains, MarkCtx, Transformed};
 use crate::data::{Column, DataSet};
-use crate::scene::{Fill, HitRef, Mark, Rect};
+use crate::scene::{Fill, HitRef, Mark, Pt, Rect};
 use crate::spec::{CommonSpec, HistogramSpec, Normalize, ScaleKind};
 use crate::transform::{Binned, bin};
 
@@ -149,6 +150,28 @@ impl ChartKind for Histogram {
             });
         }
         marks
+    }
+
+    /// The bin whose `[x0, x1)` holds the pointer's x (the last bin is closed).
+    fn hit(_: &HistogramSpec, d: &HistogramDerived, cx: &HitCtx, p: Pt) -> Option<HitResult> {
+        let e = &d.binned.edges;
+        let bins = e.len().checked_sub(1).filter(|&n| n > 0)?;
+        let v = cx.x.invert(f64::from(p.x));
+        let k = (e.partition_point(|&edge| edge <= v).max(1) - 1).min(bins - 1);
+        let value = d.values[k];
+        Some(HitResult::Histogram(HistogramHit {
+            x_is_time: false,
+            items: vec![BinItem {
+                index: k as u32,
+                x0: e[k],
+                x1: e[k + 1],
+                count: d.binned.counts[k] as f64,
+                value,
+                px: (cx.x.map(e[k]) + cx.x.map(e[k + 1])) / 2.0,
+                py: cx.y.map(value),
+                last: k == bins - 1,
+            }],
+        }))
     }
 }
 

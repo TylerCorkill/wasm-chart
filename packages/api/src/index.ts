@@ -4,6 +4,13 @@ export const VERSION = '0.0.0';
 export { createLoader, type Glue, type InitOptions, type Loader } from './loader';
 export { createChartFactory, type MakeHandle } from './create-chart';
 export type { Chart, DeepPartial } from './handle';
+export type {
+  ChartItem,
+  ChartLeaveEvent,
+  ChartPointerEvent,
+  HistogramBin,
+  LineDatum,
+} from './events';
 export {
   defineChart,
   type BuildFn,

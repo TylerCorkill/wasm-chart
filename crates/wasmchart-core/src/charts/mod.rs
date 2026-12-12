@@ -7,6 +7,9 @@
 #[cfg(any(test, feature = "fixtures"))]
 pub mod dummy;
 pub mod histogram;
+pub mod hit;
+#[cfg(test)]
+mod hit_tests;
 pub mod line;
 pub(crate) mod line_style;
 pub(crate) mod line_validate;
@@ -24,10 +27,11 @@ use crate::guide::{
 };
 use crate::layout::{AxisId, Layout, LayoutInput, compute_layout};
 use crate::scale::{ContinuousScale, LinearScale, LogScale, ScaleError, TimeScale, TimeZone};
-use crate::scene::{Color, Mark, Rect, Scene, Size};
+use crate::scene::{Color, Mark, Pt, Rect, Scene, Size};
 use crate::spec::{CommonSpec, ScaleKind, ThemeName, Validate, parse_value};
 use crate::text::TextMeasure;
 use crate::theme::Theme;
+use hit::{HitCtx, HitResult};
 
 /// Pipeline stages a built chart can be re-entered at (plan: "Developer API"). `build` runs
 /// 2 to 7; [`BuiltChart::reenter`] runs `from` to 7 and keeps the results of the stages before.
@@ -84,6 +88,10 @@ pub trait ChartKind {
     fn marks(spec: &Self::Spec, d: &Self::Derived, cx: &MarkCtx) -> Vec<Mark>;
     /// The legend, if the chart has one.
     fn legend(_: &Self::Spec, _: &Self::Derived, _: &Theme) -> Option<Legend> {
+        None
+    }
+    /// The data under `p` (CSS px, inside the plot rect), if any (WART-38).
+    fn hit(_: &Self::Spec, _: &Self::Derived, _: &HitCtx, _: Pt) -> Option<HitResult> {
         None
     }
 }
@@ -291,6 +299,12 @@ pub trait BuiltChart {
     fn warnings(&self) -> &[ChartWarning];
     /// The datasets the chart was built or last re-entered with.
     fn data(&self) -> &[DataSet];
+    /// The data under `p` (CSS px); `None` outside the plot rect or when nothing is there.
+    fn hit(&self, p: Pt) -> Option<HitResult>;
+    /// An x value as a tooltip shows it: like an x tick label, with up to two more decimals.
+    fn format_x(&self, v: f64) -> String;
+    /// A y value as a tooltip shows it.
+    fn format_y(&self, v: f64) -> String;
     /// Lays the chart out again at `size` (CSS px), keeping the derived data. If that fails
     /// the previous scene stays.
     fn relayout(&mut self, size: Size, measure: &dyn TextMeasure);
@@ -620,6 +634,43 @@ impl<K: ChartKind> BuiltChart for Built<K> {
 
     fn data(&self) -> &[DataSet] {
         &self.data
+    }
+
+    fn hit(&self, p: Pt) -> Option<HitResult> {
+        let plot = self.layout.plot;
+        let (x, y) = (f64::from(p.x), f64::from(p.y));
+        let inside = x >= f64::from(plot.x)
+            && x <= f64::from(plot.x) + f64::from(plot.w)
+            && y >= f64::from(plot.y)
+            && y <= f64::from(plot.y) + f64::from(plot.h);
+        if !inside || plot.w <= 0.0 || plot.h <= 0.0 {
+            return None;
+        }
+        let cx = HitCtx {
+            plot,
+            x: self.x.as_ref(),
+            y: self.y.as_ref(),
+            theme: &self.theme,
+        };
+        K::hit(&self.spec, &self.derived, &cx, p)
+    }
+
+    fn format_x(&self, v: f64) -> String {
+        let n = tick_count(
+            self.layout.plot.w,
+            self.theme.guide_style().min_tick_spacing_x,
+        );
+        let suffix = self.frame.axes.x.tick_suffix.as_deref().unwrap_or_default();
+        format!("{}{suffix}", self.x.format_value(v, n))
+    }
+
+    fn format_y(&self, v: f64) -> String {
+        let n = tick_count(
+            self.layout.plot.h,
+            self.theme.guide_style().min_tick_spacing_y,
+        );
+        let suffix = self.frame.axes.y.tick_suffix.as_deref().unwrap_or_default();
+        format!("{}{suffix}", self.y.format_value(v, n))
     }
 
     fn relayout(&mut self, size: Size, measure: &dyn TextMeasure) {

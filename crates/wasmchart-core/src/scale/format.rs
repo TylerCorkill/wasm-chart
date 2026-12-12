@@ -80,6 +80,19 @@ fn exponent_form(v: f64, decimals: usize) -> String {
 }
 
 fn format_one(v: f64, step: f64) -> String {
+    format_with(v, step, 0)
+}
+
+/// A value for a tooltip: `step` is the axis tick step; up to two decimals more than a tick
+/// label has are kept, trailing zeros trimmed. Without a usable step the shortest form.
+pub(crate) fn format_value(v: f64, step: Option<f64>) -> String {
+    match step {
+        Some(s) if s.is_finite() && s > 0.0 && v.is_finite() => format_with(v, s, 2),
+        _ => format_shortest(v),
+    }
+}
+
+fn format_with(v: f64, step: f64, extra: usize) -> String {
     if v == 0.0 || !v.is_finite() {
         return if v.is_nan() || v.is_infinite() {
             format!("{v}")
@@ -91,14 +104,14 @@ fn format_one(v: f64, step: f64) -> String {
     if (step_ok && step < EXP_STEP_BELOW) || v.abs() >= EXP_VALUE_FROM {
         let v_exp = exp10(v);
         let needed = if step_ok {
-            (v_exp - exp10(step)).max(0) as usize
+            (v_exp - exp10(step)).max(0) as usize + extra
         } else {
             usize::MAX
         };
         return exponent_form(v, needed);
     }
     let p = if step_ok {
-        (-exp10(step)).max(0) as usize
+        (-exp10(step)).max(0) as usize + extra
     } else {
         0
     };

@@ -11,7 +11,7 @@ use wasmchart_core::charts::{BuiltChart, ChartError, ChartKind, build_in_zone};
 use wasmchart_core::data::DataSet;
 use wasmchart_core::error::SpecError;
 use wasmchart_core::scale::TimeZone;
-use wasmchart_core::scene::{Scene, Size};
+use wasmchart_core::scene::{Pt, Scene, Size};
 use wasmchart_core::text::TextMeasure;
 use wasmchart_core::theme::Theme;
 use wasmchart_render::{Renderer, SvgOptions};
@@ -207,6 +207,37 @@ impl Handle {
                 wasmchart_render::render_svg(&blank, &SvgOptions::default())
             }
         }
+    }
+
+    /// What the pointer at (`x_css`, `y_css`), canvas-relative CSS px, is over (WART-38): `null`
+    /// for nothing, before a build and outside the plot rect; else `{ kind: 'line', primary,
+    /// xIsTime, items }` or `{ kind: 'histogram', xIsTime, items }`.
+    pub fn hit_test(&self, x_css: f32, y_css: f32) -> JsValue {
+        let hit = self
+            .built
+            .as_ref()
+            .and_then(|b| b.hit(Pt { x: x_css, y: y_css }));
+        match hit {
+            Some(h) => {
+                let ser = serde_wasm_bindgen::Serializer::json_compatible();
+                serde::Serialize::serialize(&h, &ser).unwrap_or(JsValue::NULL)
+            }
+            None => JsValue::NULL,
+        }
+    }
+
+    /// An x value as a tooltip shows it (like an x tick label, up to two more decimals).
+    pub fn format_x(&self, v: f64) -> String {
+        self.built
+            .as_ref()
+            .map_or_else(String::new, |b| b.format_x(v))
+    }
+
+    /// A y value as a tooltip shows it.
+    pub fn format_y(&self, v: f64) -> String {
+        self.built
+            .as_ref()
+            .map_or_else(String::new, |b| b.format_y(v))
     }
 
     /// The warnings of the last successful build as `{ code, path, message }`; empty before one.
