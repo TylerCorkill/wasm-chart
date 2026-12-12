@@ -1,0 +1,147 @@
+{
+  "name": "hairline-axes",
+  "width": 160,
+  "height": 120,
+  "dpr": [
+    1,
+    2
+  ],
+  "tolerance": {
+    "maxDiffRatio": 0.0015,
+    "why": "Tighter than the 0.5% default: on 160x120 a missing join or cap costs 50 to 100 px at 1x, which 0.5% (96 px) would let through. Correct renderers differ from the SVG by under 10 px."
+  },
+  "scene": {
+    "size": {
+      "w": 160,
+      "h": 120
+    },
+    "background": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "marks": [
+      {
+        "kind": "line",
+        "a": {
+          "x": 30,
+          "y": 40.5
+        },
+        "b": {
+          "x": 150,
+          "y": 40.5
+        },
+        "stroke": {
+          "color": {
+            "r": 208,
+            "g": 215,
+            "b": 222,
+            "a": 255
+          },
+          "width": 1,
+          "dash": null,
+          "join": "miter",
+          "cap": "butt",
+          "snap": true
+        }
+      },
+      {
+        "kind": "line",
+        "a": {
+          "x": 30,
+          "y": 70.5
+        },
+        "b": {
+          "x": 150,
+          "y": 70.5
+        },
+        "stroke": {
+          "color": {
+            "r": 208,
+            "g": 215,
+            "b": 222,
+            "a": 255
+          },
+          "width": 1,
+          "dash": null,
+          "join": "miter",
+          "cap": "butt",
+          "snap": true
+        }
+      },
+      {
+        "kind": "line",
+        "a": {
+          "x": 90.5,
+          "y": 10
+        },
+        "b": {
+          "x": 90.5,
+          "y": 100
+        },
+        "stroke": {
+          "color": {
+            "r": 208,
+            "g": 215,
+            "b": 222,
+            "a": 255
+          },
+          "width": 1,
+          "dash": null,
+          "join": "miter",
+          "cap": "butt",
+          "snap": true
+        }
+      },
+      {
+        "kind": "line",
+        "a": {
+          "x": 30.5,
+          "y": 10
+        },
+        "b": {
+          "x": 30.5,
+          "y": 110
+        },
+        "stroke": {
+          "color": {
+            "r": 0,
+            "g": 114,
+            "b": 178,
+            "a": 255
+          },
+          "width": 1,
+          "dash": null,
+          "join": "miter",
+          "cap": "butt",
+          "snap": true
+        }
+      },
+      {
+        "kind": "line",
+        "a": {
+          "x": 20,
+          "y": 100.5
+        },
+        "b": {
+          "x": 150,
+          "y": 100.5
+        },
+        "stroke": {
+          "color": {
+            "r": 0,
+            "g": 114,
+            "b": 178,
+            "a": 255
+          },
+          "width": 1,
+          "dash": null,
+          "join": "miter",
+          "cap": "butt",
+          "snap": true
+        }
+      }
+    ]
+  }
+}

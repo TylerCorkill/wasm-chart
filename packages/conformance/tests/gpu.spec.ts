@@ -159,17 +159,24 @@ async function column(page: Page, x: number): Promise<number[][]> {
 }
 
 /** Same-kind runs the renderer should draw: text skipped, Path and Line share the segment pipeline. */
-function runs(scene: Scene): number {
+function runKinds(scene: Scene): string[] {
   const pipeline = (m: Mark) => (m.kind === 'path' || m.kind === 'line' ? 'segment' : m.kind);
-  let n = 0;
-  let prev = '';
+  const out: string[] = [];
   for (const m of scene.marks) {
     if (m.kind === 'text') continue;
     const k = pipeline(m);
-    if (k !== prev) n++;
-    prev = k;
+    if (k !== out[out.length - 1]) out.push(k);
   }
-  return n;
+  return out;
+}
+
+function runs(scene: Scene): number {
+  return runKinds(scene).length;
+}
+
+/** Draw-call bound (WART-25): two per run of Path and Line marks (segments, then joins and caps), one otherwise. */
+function maxDraws(scene: Scene): number {
+  return runKinds(scene).reduce((n, k) => n + (k === 'segment' ? 2 : 1), 0);
 }
 
 const WHITE_RGBA = { r: 255, g: 255, b: 255, a: 255 };
@@ -197,14 +204,14 @@ function band(y: number, dpr: number): { top: number; rows: number } {
 test.describe('batching and stats', () => {
   test.use({ deviceScaleFactor: 1 });
 
-  test('empty-axes draws in at most one call per same-kind run', async ({ page }, testInfo) => {
+  test('empty-axes draws in at most one call per same-kind run (two for Path and Line runs)', async ({ page }, testInfo) => {
     await open(page);
     const { json, scene } = await fixture(page, 'empty-axes');
     const { stats } = await render(page, json);
     testInfo.annotations.push({ type: 'backend', description: stats.backend });
     expect(runs(scene)).toBe(1);
     expect(stats.drawCalls).toBeGreaterThan(0);
-    expect(stats.drawCalls).toBeLessThanOrEqual(runs(scene));
+    expect(stats.drawCalls).toBeLessThanOrEqual(maxDraws(scene));
     expect(stats.instances).toBe(scene.marks.filter((m) => m.kind === 'line').length);
   });
 
@@ -235,6 +242,41 @@ test.describe('batching and stats', () => {
     const { stats } = await render(page, sceneOf(marks));
     expect(stats.drawCalls).toBe(1);
     expect(stats.instances).toBe(10_000);
+  });
+
+  test('a run of Path marks is a segment draw and a join draw, plus one draw per extra 64 dash patterns', async ({
+    page,
+  }) => {
+    await open(page);
+    const zig = (i: number, dash: boolean) => ({
+      kind: 'path',
+      pts: [
+        { x: 5, y: 5 + i },
+        { x: 50, y: 20 + i },
+        { x: 100, y: 5 + i },
+        { x: 150, y: 20 + i },
+      ],
+      curve: 'linear',
+      stroke: {
+        color: BLUE,
+        width: 1,
+        dash: dash ? { pattern: [2 + i, 2], offset: 0 } : null,
+        join: 'miter',
+        cap: 'butt',
+        snap: false,
+      },
+      hit: null,
+    });
+    const solid = Array.from({ length: 10 }, (_, i) => zig(i, false));
+    let { stats } = await render(page, sceneOf(solid));
+    expect(stats.drawCalls).toBe(2);
+    expect(stats.instances).toBe(10 * 3 + 10 * 2);
+    // 64 distinct patterns fit one table; the 65th starts a second one.
+    stats = (await render(page, sceneOf(Array.from({ length: 64 }, (_, i) => zig(i, true))))).stats;
+    expect(stats.drawCalls).toBe(2);
+    stats = (await render(page, sceneOf(Array.from({ length: 65 }, (_, i) => zig(i, true))))).stats;
+    expect(stats.drawCalls).toBe(4);
+    expect(stats.instances).toBe(65 * 3 + 65 * 2);
   });
 
   test('alternating kinds keep draw order and one draw per run', async ({ page }) => {
@@ -449,7 +491,10 @@ test.describe('marks and robustness', () => {
     });
     testInfo.annotations.push({ type: '1M-point render', description: `${Math.round(result.ms)} ms (init + parse + draw), ${result.stats.backend}` });
     expect([result.w, result.h]).toEqual([640, 400]);
-    expect(result.stats).toMatchObject({ drawCalls: 1, instances: 999_999 });
+    // One draw of 999,999 segments and one of joins (every vertex of the noisy path but the ends).
+    expect(result.stats.drawCalls).toBe(2);
+    expect(result.stats.instances).toBeGreaterThan(999_999 + 900_000);
+    expect(result.stats.instances).toBeLessThanOrEqual(999_999 + 999_998);
   });
 });
 
