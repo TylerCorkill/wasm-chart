@@ -1,0 +1,10 @@
+[package]
+name = "wasmchart-core"
+description = "Chart engine: spec, data, transforms, scales, layout, guides, scene and theme. No browser dependencies."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true

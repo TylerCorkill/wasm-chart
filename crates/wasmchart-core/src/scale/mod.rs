@@ -1,0 +1,1 @@
+//! Scales and tick generation.
