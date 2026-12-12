@@ -5,6 +5,7 @@
 
 pub mod charts;
 pub mod data;
+pub mod error;
 pub mod guide;
 pub mod layout;
 pub mod scale;
