@@ -17,9 +17,10 @@
       "targetMs": 16
     },
     "line-first-draw-10k:gpu-webgpu:dpr1": {
-      "ciBaselineMs": 4.80000000000291,
+      "ciBaselineMs": null,
       "factor": 2,
-      "targetMs": 16
+      "targetMs": 16,
+      "reportOnly": "CI's software WebGPU loses its device shortly after first GPU work (WART-25) and WART-40 does not recover it, so these rows can measure skipped frames; see README Budgets"
     },
     "line-first-draw-10k:gpu-webgl2:dpr1": {
       "ciBaselineMs": 358.1999999999971,
@@ -32,9 +33,10 @@
       "targetMs": 16
     },
     "line-first-draw-10k:gpu-webgpu:dpr2": {
-      "ciBaselineMs": 4.850000000005821,
+      "ciBaselineMs": null,
       "factor": 2,
-      "targetMs": 16
+      "targetMs": 16,
+      "reportOnly": "CI's software WebGPU loses its device shortly after first GPU work (WART-25) and WART-40 does not recover it, so these rows can measure skipped frames; see README Budgets"
     },
     "line-first-draw-10k:gpu-webgl2:dpr2": {
       "ciBaselineMs": 315.1000000000058,
@@ -42,9 +44,10 @@
       "targetMs": 16
     },
     "line-redraw-1m:gpu-webgpu:dpr1": {
-      "ciBaselineMs": 0.19999999999708962,
+      "ciBaselineMs": null,
       "factor": 2,
-      "targetMs": 16
+      "targetMs": 16,
+      "reportOnly": "CI's software WebGPU loses its device shortly after first GPU work (WART-25) and WART-40 does not recover it, so these rows can measure skipped frames; see README Budgets"
     },
     "line-redraw-1m:gpu-webgl2:dpr1": {
       "ciBaselineMs": 21375.600000000006,
@@ -52,9 +55,10 @@
       "targetMs": 16
     },
     "line-redraw-1m:gpu-webgpu:dpr2": {
-      "ciBaselineMs": 0.19999999995343387,
+      "ciBaselineMs": null,
       "factor": 2,
-      "targetMs": 16
+      "targetMs": 16,
+      "reportOnly": "CI's software WebGPU loses its device shortly after first GPU work (WART-25) and WART-40 does not recover it, so these rows can measure skipped frames; see README Budgets"
     },
     "line-redraw-1m:gpu-webgl2:dpr2": {
       "ciBaselineMs": 23704.199999999953,

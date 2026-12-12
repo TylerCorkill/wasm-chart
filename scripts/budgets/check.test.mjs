@@ -59,6 +59,18 @@ describe('check.mjs', () => {
     expect(r.out).toContain('baseline not set');
   });
 
+  it('shows a report-only row without enforcing it, measured or not', () => {
+    const budgets = readBudgets(join(fixtures, 'under.budgets.json'));
+    budgets.speed['line-redraw-1m:gpu-webgpu:dpr1'].reportOnly = 'lost device';
+    budgets.speed['line-redraw-1m:gpu-webgpu:dpr1'].ciBaselineMs = null;
+    const m = JSON.parse(readFileSync(join(fixtures, 'under.json'), 'utf8'));
+    for (const measurements of [m, { ...m, 'line-redraw-1m:gpu-webgpu:dpr1': 9999 }]) {
+      const { rows, failed } = check(budgets, measurements);
+      expect(failed).toBe(false);
+      expect(rows.find((r) => r.key === 'line-redraw-1m:gpu-webgpu:dpr1').message).toContain('skipped: report-only');
+    }
+  });
+
   it('checks the trimmed line against full-raw minus 0.9 x histogram-retained', () => {
     const r = run('trimmed-over');
     expect(r.code).toBe(1);

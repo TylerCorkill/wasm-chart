@@ -59,6 +59,7 @@ export function readBudgets(file) {
   for (const [key, e] of Object.entries(b.speed)) {
     if (!isObject(e)) throw new Error(`${file} is malformed: speed entry ${key} is not an object`);
     if (typeof e.factor !== 'number' || !(e.factor > 0)) throw new Error(`${file} is malformed: speed entry ${key} has no numeric factor`);
+    if (e.reportOnly !== undefined && typeof e.reportOnly !== 'string') throw new Error(`${file} is malformed: speed entry ${key} reportOnly must be a reason string`);
     if (e.ciBaselineMs !== null && typeof e.ciBaselineMs !== 'number') {
       throw new Error(`${file} is malformed: speed entry ${key} ciBaselineMs must be a number or null`);
     }

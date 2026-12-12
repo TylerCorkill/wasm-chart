@@ -61,7 +61,10 @@ export function check(budgets, measurements) {
     const target = e.targetMs === undefined ? '' : `${e.targetMs} ms`;
     const baseline = e.ciBaselineMs;
     const limit = baseline ? `${fmt(e.factor * baseline)} ms (${e.factor} x ${fmt(baseline)})` : 'baseline not set';
-    if (m === undefined) {
+    if (e.reportOnly !== undefined) {
+      // Shown, never enforced: the reason is in budgets.json.
+      add('speed', key, 'skipped', 'report-only', m === undefined ? '-' : `${fmt(m)} ms`, `skipped: report-only, ${e.reportOnly}`, target);
+    } else if (m === undefined) {
       if (isWebGpu(key)) add('speed', key, 'skipped', limit, '-', WEBGPU_SKIP, target);
       else add('speed', key, 'fail', limit, '-', `${key}: measurement missing`, target);
     } else if (!baseline) {
