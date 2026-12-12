@@ -1,0 +1,3 @@
+# SVG snapshots
+
+Each `<name>.snap` is an insta snapshot and `<name>.snap.svg` is the same SVG as a plain file you can open in a browser. They are written by `assert_svg_snapshot!` in `wasmchart-render` and checked by `cargo test -p wasmchart-render --features testing`. After an intentional rendering change, run the tests locally, review the diff with `cargo insta review` (or inspect the `.snap.new` files and rename them), and commit the updated `.snap` and `.snap.svg` files together. CI sets `CI=true`, so insta fails on any mismatch instead of writing files, and `.snap.new` and `.pending-snap` files are git-ignored.
