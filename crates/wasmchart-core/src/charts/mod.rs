@@ -7,6 +7,7 @@
 #[cfg(any(test, feature = "fixtures"))]
 pub mod dummy;
 pub mod line;
+pub(crate) mod line_style;
 pub(crate) mod line_validate;
 #[cfg(test)]
 mod tests;
@@ -15,10 +16,12 @@ use serde::de::DeserializeOwned;
 
 use crate::data::DataSet;
 use crate::error::SpecError;
-use crate::guide::{GridOptions, axis_marks, axis_ticks, grid_marks, tick_count, title_marks};
+use crate::guide::{
+    GridOptions, axis_marks, axis_ticks, grid_marks, legend_marks, tick_count, title_marks,
+};
 use crate::layout::{AxisId, Layout, LayoutInput, compute_layout};
 use crate::scale::{ContinuousScale, LinearScale, LogScale, ScaleError, TimeScale, TimeZone};
-use crate::scene::{Mark, Rect, Scene, Size};
+use crate::scene::{Color, Mark, Rect, Scene, Size};
 use crate::spec::{CommonSpec, ScaleKind, ThemeName, Validate, parse_value};
 use crate::text::TextMeasure;
 use crate::theme::Theme;
@@ -162,16 +165,23 @@ impl From<SpecError> for ChartError {
     }
 }
 
-/// A chart's legend (fields arrive with WART-31).
+/// A chart's legend.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Legend {
     /// One entry per series.
     pub items: Vec<LegendItem>,
 }
 
-/// One legend entry (fields arrive with WART-31).
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct LegendItem {}
+/// One legend entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LegendItem {
+    /// The series' `name`, else its `id`.
+    pub label: String,
+    /// The series colour.
+    pub color: Color,
+    /// Whether the series draws point markers.
+    pub marker: bool,
+}
 
 /// The viewer's local time zone as a function of the UTC instant (ms) to its offset (ms). The
 /// browser passes one backed by `Date.getTimezoneOffset`; core cannot reach it (D1).
@@ -372,9 +382,9 @@ fn lay_out<K: ChartKind>(
     let nice_count = |i: usize, len: f32| frame.nice[i].then(|| tick_count(len, spacing[i]));
 
     let legend = K::legend(spec, derived, theme);
-    // WART-31 fills `LegendItem`; until then an entry has an empty label.
     let legend_labels: Vec<String> = legend
-        .map(|l| l.items.iter().map(|_| String::new()).collect())
+        .as_ref()
+        .map(|l| l.items.iter().map(|i| i.label.clone()).collect())
         .unwrap_or_default();
     let title = K::common(spec).title.as_deref();
     let input = LayoutInput {
@@ -465,6 +475,9 @@ fn lay_out<K: ChartKind>(
         y: y.as_ref(),
         theme,
     };
+    if let Some(legend) = &legend {
+        scene.marks.extend(legend_marks(legend, &layout, theme));
+    }
     scene.marks.extend(K::marks(spec, derived, &cx));
     scene.marks.extend(x_marks.lines);
     scene.marks.extend(y_marks.lines);

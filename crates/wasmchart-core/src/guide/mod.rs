@@ -1,18 +1,20 @@
 //! Axes, gridlines and the chart title as marks (pipeline stage 7, shared part).
 //!
 //! Every chart draws the same guides, so they are generated once from the scales and the
-//! [`Layout`](crate::layout::Layout). Mark order in a full chart: grid, chart marks, axis
-//! lines and ticks, text. Legend marks come with WART-31.
+//! [`Layout`](crate::layout::Layout). Mark order in a full chart: grid, legend, chart marks,
+//! axis lines and ticks, text.
 
 mod axis;
 #[doc(hidden)]
 pub mod fixture;
 mod grid;
+mod legend;
 mod style;
 mod title;
 
 pub use axis::{AxisMarks, axis_marks, axis_ticks};
 pub use grid::grid_marks;
+pub use legend::legend_marks;
 pub use style::GuideStyle;
 pub use title::title_marks;
 

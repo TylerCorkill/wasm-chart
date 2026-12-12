@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+<rect width="100%" height="100%" fill="#0d1117"/>
+<line x1="44.02" y1="332.5" x2="624" y2="332.5" stroke="#262c36" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="301.5" x2="624" y2="301.5" stroke="#262c36" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="270.5" x2="624" y2="270.5" stroke="#262c36" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="239.5" x2="624" y2="239.5" stroke="#262c36" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="208.5" x2="624" y2="208.5" stroke="#262c36" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="176.5" x2="624" y2="176.5" stroke="#262c36" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="145.5" x2="624" y2="145.5" stroke="#262c36" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="114.5" x2="624" y2="114.5" stroke="#262c36" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="83.5" x2="624" y2="83.5" stroke="#262c36" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="52.5" x2="624" y2="52.5" stroke="#262c36" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="22" x2="56.02" y2="22" stroke="#0072b2" stroke-width="2" stroke-linecap="butt"/>
+<text x="60.02" y="22" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#e6edf3" text-anchor="start" dominant-baseline="central" class="wc-label wc-label--legend">Series 1</text>
+<line x1="120.03" y1="22" x2="132.03" y2="22" stroke="#e69f00" stroke-width="2" stroke-linecap="butt"/>
+<text x="136.03" y="22" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#e6edf3" text-anchor="start" dominant-baseline="central" class="wc-label wc-label--legend">Series 2</text>
+<line x1="196.05" y1="22" x2="208.05" y2="22" stroke="#009e73" stroke-width="2" stroke-linecap="butt"/>
+<text x="212.05" y="22" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#e6edf3" text-anchor="start" dominant-baseline="central" class="wc-label wc-label--legend">Series 3</text>
+<line x1="272.06" y1="22" x2="284.06" y2="22" stroke="#d55e00" stroke-width="2" stroke-linecap="butt"/>
+<text x="288.06" y="22" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#e6edf3" text-anchor="start" dominant-baseline="central" class="wc-label wc-label--legend">Series 4</text>
+<line x1="348.08" y1="22" x2="360.08" y2="22" stroke="#56b4e9" stroke-width="2" stroke-linecap="butt"/>
+<text x="364.08" y="22" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#e6edf3" text-anchor="start" dominant-baseline="central" class="wc-label wc-label--legend">Series 5</text>
+<line x1="424.1" y1="22" x2="436.1" y2="22" stroke="#cc79a7" stroke-width="2" stroke-linecap="butt"/>
+<text x="440.1" y="22" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#e6edf3" text-anchor="start" dominant-baseline="central" class="wc-label wc-label--legend">Series 6</text>
+<line x1="500.11" y1="22" x2="512.11" y2="22" stroke="#f0e442" stroke-width="2" stroke-linecap="butt"/>
+<text x="516.11" y="22" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#e6edf3" text-anchor="start" dominant-baseline="central" class="wc-label wc-label--legend">Series 7</text>
+<line x1="44.02" y1="38" x2="56.02" y2="38" stroke="#0072b2" stroke-width="2" stroke-linecap="butt"/>
+<text x="60.02" y="38" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#e6edf3" text-anchor="start" dominant-baseline="central" class="wc-label wc-label--legend">Series 8</text>
+<line x1="120.03" y1="38" x2="132.03" y2="38" stroke="#e69f00" stroke-width="2" stroke-linecap="butt"/>
+<text x="136.03" y="38" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#e6edf3" text-anchor="start" dominant-baseline="central" class="wc-label wc-label--legend">Series 9</text>
+<line x1="196.05" y1="38" x2="208.05" y2="38" stroke="#009e73" stroke-width="2" stroke-linecap="butt"/>
+<text x="212.05" y="38" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#e6edf3" text-anchor="start" dominant-baseline="central" class="wc-label wc-label--legend">Series 10</text>
+<path d="M44.02 222.92L73.02 227.18L102.02 255.9L131.02 273.7L160.02 281.96L189.01 262.8L218.01 266.98L247.01 295.09L276.01 305.48L305.01 356.64L334.01 347.82L363.01 332.16L392.01 308.7L421.01 302.71L450.01 285.39L479 269.32L508 262.55L537 284.95L566 247.03L595 260.9" fill="none" stroke="#0072b2" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<path d="M44.02 223.94L73.02 233.06L102.02 225.4L131.02 220.24L160.02 226.85L189.01 245.91L218.01 250.7L247.01 245.56L276.01 250.38L305.01 246.88L334.01 214.33L363.01 236.47L392.01 223.99L421.01 230.69L450.01 231.7L479 226.13L508 218.35L537 186.27L566 171.82L595 189.57" fill="none" stroke="#e69f00" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<path d="M44.02 226.93L73.02 229.95L102.02 253.12L131.02 256.2L160.02 254.88L189.01 274.29L218.01 254.67L247.01 259.81L276.01 250.86L305.01 284.41L334.01 277.72L363.01 276.13L392.01 280.15L421.01 303.21L450.01 319.95L479 313.8L508 302.41L537 296.26L566 281.8L595 287.57" fill="none" stroke="#009e73" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<path d="M44.02 211.76L73.02 201.19L102.02 199.44L131.02 215.07L160.02 187.64L189.01 191.01L218.01 194.91L247.01 172.28L276.01 145.19L305.01 128.75L334.01 114.59L363.01 119.02L392.01 138.51L421.01 146.56L450.01 157.46L479 160.88L508 175.06L537 189.58L566 201.68L595 212.09" fill="none" stroke="#d55e00" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<path d="M44.02 205.46L73.02 215.42L102.02 198.63L131.02 175.71L160.02 171.42L189.01 185.16L218.01 174.19L247.01 183.55L276.01 163.23L305.01 153.71L334.01 160.72L363.01 183.17L392.01 180.53L421.01 201.07L450.01 203.83L479 199.08L508 187.75L537 170.25L566 178.34L595 166.82" fill="none" stroke="#56b4e9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<path d="M44.02 214.74L73.02 209.13L102.02 218.49L131.02 204.2L160.02 212.18L189.01 216.12L218.01 203.09L247.01 223.24L276.01 185.74L305.01 187.89L334.01 184.49L363.01 189.58L392.01 194.01L421.01 164.41L450.01 187.25L479 190.73L508 188.43L537 202.56L566 219.34L595 237.91" fill="none" stroke="#cc79a7" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<path d="M44.02 218.05L73.02 203.68L102.02 205.67L131.02 222.44L160.02 235.87L189.01 204.65L218.01 176.09L247.01 151.3L276.01 171.56L305.01 156.95L334.01 182.64L363.01 190.46L392.01 176.63L421.01 176.63L450.01 172.55L479 166.78L508 158.94L537 129.92L566 132.89L595 139.71" fill="none" stroke="#f0e442" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<path d="M44.02 191.41L73.02 225.73L102.02 230.62L131.02 239.8L160.02 213.71L189.01 214.2L218.01 202.8L247.01 205.07L276.01 198.97L305.01 222.77L334.01 234.02L363.01 246.75L392.01 229.96L421.01 229.67L450.01 245.87L479 236.63L508 221.15L537 203.92L566 214.99L595 205.92" fill="none" stroke="#0072b2" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<path d="M44.02 197.68L73.02 189.86L102.02 165.93L131.02 168.83L160.02 166.84L189.01 169.51L218.01 153.17L247.01 159.95L276.01 142.77L305.01 128.38L334.01 140.54L363.01 155.41L392.01 168.05L421.01 148.7L450.01 124.33L479 114.03L508 117.81L537 83.88L566 91.67L595 76.06" fill="none" stroke="#e69f00" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<path d="M44.02 195.31L73.02 199.58L102.02 222.93L131.02 249.09L160.02 250.68L189.01 263.22L218.01 278.87L247.01 272.33L276.01 260.59L305.01 230.43L334.01 252.36L363.01 249.04L392.01 250.93L421.01 255.95L450.01 241.74L479 238.06L508 231.89L537 242.73L566 215.76L595 225.95" fill="none" stroke="#009e73" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<line x1="44.02" y1="364.5" x2="624" y2="364.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.5" y1="364" x2="44.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="102.5" y1="364" x2="102.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="160.5" y1="364" x2="160.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="218.5" y1="364" x2="218.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="276.5" y1="364" x2="276.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="334.5" y1="364" x2="334.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="392.5" y1="364" x2="392.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="450.5" y1="364" x2="450.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="508.5" y1="364" x2="508.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="566.5" y1="364" x2="566.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="624.5" y1="364" x2="624.5" y2="368" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.5" y1="52" x2="44.5" y2="364" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="364.5" x2="40.02" y2="364.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="332.5" x2="40.02" y2="332.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="301.5" x2="40.02" y2="301.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="270.5" x2="40.02" y2="270.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="239.5" x2="40.02" y2="239.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="208.5" x2="40.02" y2="208.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="176.5" x2="40.02" y2="176.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="145.5" x2="40.02" y2="145.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="114.5" x2="40.02" y2="114.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="83.5" x2="40.02" y2="83.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<line x1="44.02" y1="52.5" x2="40.02" y2="52.5" stroke="#6e7681" stroke-width="1" stroke-linecap="butt"/>
+<text x="44.02" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">0</text>
+<text x="102.02" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">2</text>
+<text x="160.02" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">4</text>
+<text x="218.01" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">6</text>
+<text x="276.01" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">8</text>
+<text x="334.01" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">10</text>
+<text x="392.01" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">12</text>
+<text x="450.01" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">14</text>
+<text x="508" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">16</text>
+<text x="566" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">18</text>
+<text x="624" y="372" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="middle" dominant-baseline="text-before-edge" class="wc-label wc-label--tick-label">20</text>
+<text x="36.02" y="364" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">−10</text>
+<text x="36.02" y="332.8" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">−8</text>
+<text x="36.02" y="301.6" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">−6</text>
+<text x="36.02" y="270.4" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">−4</text>
+<text x="36.02" y="239.2" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">−2</text>
+<text x="36.02" y="208" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">0</text>
+<text x="36.02" y="176.8" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">2</text>
+<text x="36.02" y="145.6" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">4</text>
+<text x="36.02" y="114.4" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">6</text>
+<text x="36.02" y="83.2" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">8</text>
+<text x="36.02" y="52" font-family="system-ui, -apple-system, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12" font-weight="400" fill="#9198a1" text-anchor="end" dominant-baseline="central" class="wc-label wc-label--tick-label">10</text>
+</svg>
