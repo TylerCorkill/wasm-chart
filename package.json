@@ -16,7 +16,8 @@
     "spike:wgpu": "pnpm --filter wasmchart-spike-wgpu exec node check.mjs",
     "bench:ts-vs-wasm": "node bench/ts-vs-wasm/scripts/build.mjs && pnpm --filter wasmchart-bench-ts-vs-wasm exec vite build && pnpm --filter wasmchart-bench-ts-vs-wasm exec vite preview --port 4180 --strictPort",
     "test:browser": "playwright test",
-    "smoke:serve": "vite build tests/smoke-ci && vite preview tests/smoke-ci"
+    "smoke:serve": "vite build tests/smoke-ci && vite preview tests/smoke-ci",
+    "spike:trim": "node spikes/trim/run.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",

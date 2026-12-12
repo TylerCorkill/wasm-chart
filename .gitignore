@@ -10,3 +10,4 @@ reports/
 bench/ts-vs-wasm/wasm/
 playwright-report/
 test-results/
+spikes/trim/out/
