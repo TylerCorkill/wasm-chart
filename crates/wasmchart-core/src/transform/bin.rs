@@ -241,20 +241,48 @@ fn scott_width(v: &[f64]) -> f64 {
 }
 
 fn freedman_diaconis_width(v: &[f64]) -> f64 {
-    let mut sorted = v.to_vec();
-    sorted.sort_by(f64::total_cmp);
-    let iqr = percentile(&sorted, 0.75) - percentile(&sorted, 0.25);
+    let iqr = iqr(v);
     2.0 * iqr * (v.len() as f64).powf(-1.0 / 3.0)
 }
 
-/// numpy's default (linear) percentile of sorted data, `q` in 0..=1.
-fn percentile(sorted: &[f64], q: f64) -> f64 {
-    let virtual_index = (sorted.len() - 1) as f64 * q;
-    let previous = virtual_index.floor();
-    let gamma = virtual_index - previous;
-    let i = previous as usize;
-    let a = sorted[i];
-    let b = sorted[(i + 1).min(sorted.len() - 1)];
+/// The interquartile range (numpy's default linear percentiles, 75th minus 25th) of non-empty `v`.
+///
+/// Selects the four order statistics it needs with `select_nth_unstable_by` (linear time on one
+/// copy) instead of sorting the whole copy.
+fn iqr(v: &[f64]) -> f64 {
+    let n = v.len();
+    let mut buf = v.to_vec();
+    let position = |q: f64| {
+        let virtual_index = (n - 1) as f64 * q;
+        let previous = virtual_index.floor();
+        (previous as usize, virtual_index - previous)
+    };
+    let (i25, g25) = position(0.25);
+    let (i75, g75) = position(0.75);
+    // `i25 <= i75`. Select the 25th's index over everything, then the 75th's inside the part
+    // above it; the value after an index is the minimum of the part above it.
+    let (a25, b25, a75, b75);
+    buf.select_nth_unstable_by(i25, f64::total_cmp);
+    a25 = buf[i25];
+    let upper = &mut buf[i25 + 1..];
+    b25 = upper.iter().copied().min_by(f64::total_cmp).unwrap_or(a25);
+    if i75 == i25 {
+        (a75, b75) = (a25, b25);
+    } else {
+        let k = i75 - (i25 + 1);
+        upper.select_nth_unstable_by(k, f64::total_cmp);
+        a75 = upper[k];
+        b75 = upper[k + 1..]
+            .iter()
+            .copied()
+            .min_by(f64::total_cmp)
+            .unwrap_or(a75);
+    }
+    interpolate(a75, b75, g75) - interpolate(a25, b25, g25)
+}
+
+/// numpy's linear interpolation between neighbours `a` and `b` (`b` is `a` at the last index).
+fn interpolate(a: f64, b: f64, gamma: f64) -> f64 {
     let diff = b - a;
     if gamma >= 0.5 {
         b - diff * (1.0 - gamma)
@@ -297,6 +325,31 @@ mod tests {
 
     fn count(n: u32) -> BinsSpec {
         BinsSpec::Count { count: n }
+    }
+
+    #[test]
+    fn iqr_by_selection_matches_a_full_sort() {
+        // Sort-based reference: numpy's linear percentile of the sorted copy.
+        fn reference(v: &[f64]) -> f64 {
+            let mut s = v.to_vec();
+            s.sort_by(f64::total_cmp);
+            let at = |q: f64| {
+                let vi = (s.len() - 1) as f64 * q;
+                let i = vi.floor() as usize;
+                interpolate(s[i], s[(i + 1).min(s.len() - 1)], vi - i as f64)
+            };
+            at(0.75) - at(0.25)
+        }
+        let mut state = 7u32;
+        for n in (1..40).chain([100, 1001]) {
+            let v: Vec<f64> = (0..n)
+                .map(|_| {
+                    state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    f64::from(state >> 20) % 17.0 // ties on purpose
+                })
+                .collect();
+            assert_eq!(iqr(&v), reference(&v), "n = {n}");
+        }
     }
 
     #[test]
