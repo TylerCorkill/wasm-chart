@@ -4,7 +4,7 @@
 
 **One finding changes WART-43 and WART-47** (question 6): the string `wasmchart:chart:line` (X4) does **not** survive in the client chunk. The marker is built at run time from a template, so the scan WART-43 specifies finds nothing in a real Turbopack bundle. It also finds nothing in the unminified `packages/canvas/dist/index.js` or in an esbuild `--minify` bundle of it. See question 6 and the recommendation.
 
-Reproduce with `pnpm build:wasm && bash spikes/turbopack-trim/run.sh` (also installs Chromium for Playwright). CI: `.github/workflows/spike-turbopack-trim.yml`, run with `gh workflow run spike-turbopack-trim.yml`. Run link: _added in the follow-up PR (C10)._
+Reproduce with `pnpm build:wasm && bash spikes/turbopack-trim/run.sh` (also installs Chromium for Playwright). CI: `.github/workflows/spike-turbopack-trim.yml`, run with `gh workflow run spike-turbopack-trim.yml`. Run link: [run 48975122529](https://github.com/TylerCorkill/wasm-chart/actions/runs/48975122529) on `main` (ubuntu-latest), passed.
 
 ## Setup
 
