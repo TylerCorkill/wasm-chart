@@ -78,6 +78,8 @@ jobs:
       - name: Install twiggy (the trim size test needs it)
         if: steps.twiggy.outputs.cache-hit != 'true'
         run: cargo install twiggy --version 0.8.0 --locked
+      - name: Extract the packed packages for the pack and auto-entry checks (WART-42)
+        run: node packages/conformance/scripts/prepare-static.mjs
       - run: pnpm test
       - run: pnpm check:ssr
       - name: Generated spec types are up to date (WART-12)
