@@ -227,6 +227,6 @@ impl Validate for LineSpec {
                 ));
             }
         }
-        Ok(())
+        crate::charts::line_validate::validate_line(self, data)
     }
 }
