@@ -1274,6 +1274,7 @@ dependencies = [
  "insta",
  "js-sys",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "wasmchart-core",
  "web-sys",
  "wgpu",

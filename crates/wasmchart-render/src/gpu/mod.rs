@@ -141,6 +141,62 @@ mod renderer {
         msaa: Option<wgpu::TextureView>,
         stats: FrameStats,
         reported: bool,
+        /// Whether the surface can be copied from (`COPY_SRC`).
+        can_capture: bool,
+        capture: Option<CaptureBuffer>,
+    }
+
+    /// The staging buffer of the last captured frame.
+    struct CaptureBuffer {
+        buffer: wgpu::Buffer,
+        width: u32,
+        height: u32,
+        padded_row: u32,
+    }
+
+    /// Pixels of the last frame, copied out by the GPU (test aid, see [`GpuRenderer::set_capture`]).
+    /// Owns what it needs, so it can be awaited without borrowing the renderer.
+    pub struct Capture {
+        buffer: wgpu::Buffer,
+        width: u32,
+        height: u32,
+        padded_row: u32,
+        bgra: bool,
+    }
+
+    impl Capture {
+        /// Waits for the copy and returns `(width, height, rgba)`, rows tightly packed, colours as
+        /// stored in the surface (premultiplied when the canvas is).
+        pub async fn read(self) -> Result<(u32, u32, Vec<u8>), RenderError> {
+            let slice = self.buffer.slice(..);
+            let mapped = js_sys::Promise::new(&mut |resolve, reject| {
+                slice.map_async(wgpu::MapMode::Read, move |r| {
+                    let _ = match r {
+                        Ok(()) => resolve.call0(&JsValue::NULL),
+                        Err(e) => reject.call1(&JsValue::NULL, &JsValue::from_str(&e.to_string())),
+                    };
+                });
+            });
+            wasm_bindgen_futures::JsFuture::from(mapped)
+                .await
+                .map_err(|e| device_err(format!("{e:?}")))?;
+            let (w, h) = (self.width as usize, self.height as usize);
+            let mut out = Vec::with_capacity(w * h * 4);
+            {
+                let view = slice.get_mapped_range().map_err(device_err)?;
+                for row in 0..h {
+                    let start = row * self.padded_row as usize;
+                    out.extend_from_slice(&view[start..start + w * 4]);
+                }
+            }
+            self.buffer.unmap();
+            if self.bgra {
+                for px in out.as_chunks_mut::<4>().0 {
+                    px.swap(0, 2);
+                }
+            }
+            Ok((self.width, self.height, out))
+        }
     }
 
     fn device_err(e: impl std::fmt::Display) -> RenderError {
@@ -320,9 +376,10 @@ mod renderer {
                     resource: uniform.as_entire_binding(),
                 }],
             });
+            let backend = adapter_backend(&adapter);
             Ok(GpuRenderer {
                 canvas,
-                backend: adapter_backend(&adapter),
+                backend,
                 _instance: instance,
                 device,
                 queue,
@@ -340,6 +397,10 @@ mod renderer {
                 msaa: None,
                 stats: FrameStats::default(),
                 reported: false,
+                // wgpu reports only RENDER_ATTACHMENT for a WebGPU canvas, which accepts COPY_SRC too.
+                can_capture: backend == Backend::WebGpu
+                    || caps.usages.contains(wgpu::TextureUsages::COPY_SRC),
+                capture: None,
             })
         }
 
@@ -356,6 +417,57 @@ mod renderer {
         /// Samples per pixel of the colour target (4, or 1 when the format has no 4x support).
         pub fn sample_count(&self) -> u32 {
             self.sample_count
+        }
+
+        /// Makes later frames also be copied into a staging buffer that [`GpuRenderer::capture`]
+        /// hands out. For tests of runners where the canvas cannot be read back from the page.
+        /// Returns false (and does nothing) when the surface cannot be copied from.
+        pub fn set_capture(&mut self, on: bool) -> bool {
+            if on && !self.can_capture {
+                return false;
+            }
+            let usage = wgpu::TextureUsages::RENDER_ATTACHMENT
+                | if on {
+                    wgpu::TextureUsages::COPY_SRC
+                } else {
+                    wgpu::TextureUsages::empty()
+                };
+            if self.config.usage != usage {
+                self.config.usage = usage;
+                self.configured = None;
+            }
+            if !on {
+                self.capture = None;
+            } else if self.capture.is_none() {
+                // Created with the first captured frame.
+                self.capture = Some(CaptureBuffer {
+                    buffer: self.device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("wasmchart capture"),
+                        size: 4,
+                        usage: wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    }),
+                    width: 0,
+                    height: 0,
+                    padded_row: 0,
+                });
+            }
+            true
+        }
+
+        /// The last frame's pixels, when [`GpuRenderer::set_capture`] is on and a frame was drawn.
+        pub fn capture(&self) -> Option<Capture> {
+            let c = self.capture.as_ref().filter(|c| c.width > 0)?;
+            Some(Capture {
+                buffer: c.buffer.clone(),
+                width: c.width,
+                height: c.height,
+                padded_row: c.padded_row,
+                bgra: matches!(
+                    self.config.format,
+                    wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
+                ),
+            })
         }
 
         /// Counters of the last `render` call.
@@ -513,6 +625,39 @@ mod renderer {
                     pass.set_vertex_buffer(0, buffer.slice(from..to));
                     pass.draw(0..4, 0..d.count);
                 }
+            }
+            if let Some(c) = &mut self.capture {
+                let padded_row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+                if (c.width, c.height, c.padded_row) != (w, h, padded_row) {
+                    c.buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("wasmchart capture"),
+                        size: u64::from(padded_row) * u64::from(h),
+                        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                        mapped_at_creation: false,
+                    });
+                    (c.width, c.height, c.padded_row) = (w, h, padded_row);
+                }
+                encoder.copy_texture_to_buffer(
+                    wgpu::TexelCopyTextureInfo {
+                        texture: &frame.texture,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    wgpu::TexelCopyBufferInfo {
+                        buffer: &c.buffer,
+                        layout: wgpu::TexelCopyBufferLayout {
+                            offset: 0,
+                            bytes_per_row: Some(padded_row),
+                            rows_per_image: None,
+                        },
+                    },
+                    wgpu::Extent3d {
+                        width: w,
+                        height: h,
+                        depth_or_array_layers: 1,
+                    },
+                );
             }
             self.queue.submit([encoder.finish()]);
             self.queue.present(frame);

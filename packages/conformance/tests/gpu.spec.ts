@@ -44,13 +44,12 @@ const rgba = (c: Rgba) => [c.r, c.g, c.b, c.a];
 type Glue = {
   fixture_render_gpu: (canvas: HTMLCanvasElement, json: string, w: number, h: number, dpr: number) => Promise<void>;
   fixture_gpu_stats: () => Stats | null;
+  fixture_gpu_read_pixels: (canvas: HTMLCanvasElement) => Promise<{ width: number; height: number; data: Uint8Array }>;
   set_gpu_backend_pref: (pref: string) => void;
 };
 
 /** Opens a fresh fixture page and loads gpu.test.wasm. `pref` is stored before anything renders. */
 async function open(page: Page, pref?: string): Promise<void> {
-  page.on('console', (m) => console.log(`[console.${m.type()}] ${m.text()}`));
-  page.on('pageerror', (e) => console.log(`[pageerror] ${e.message}`));
   await page.goto(PAGE);
   await page.waitForFunction(() => 'fixturePage' in window);
   await page.evaluate(async (pref) => {
@@ -84,11 +83,30 @@ async function render(page: Page, json: string, w = 640, h = 400): Promise<{ bac
 }
 
 /**
- * Copies what the page shows for `#c` into a 2D canvas `#read`, through an element screenshot (a
- * WebGPU canvas cannot be read back reliably with `drawImage` on every runner). The screenshot is
- * decoded without colour conversion, so pixels are exactly what was composited.
+ * Puts the pixels of `#c` into a 2D canvas `#read`. A WebGPU canvas is not readable from the page on
+ * every runner (the CI runner composites in software and shows it blank, to `drawImage` and to
+ * screenshots alike), so its frame is copied out by the GPU (`fixture_gpu_read_pixels`). WebGL2
+ * canvases are read through an element screenshot, decoded without colour conversion.
  */
 async function snapshot(page: Page): Promise<void> {
+  const backend = await page.evaluate(() => (window as unknown as { glue: Glue }).glue.fixture_gpu_stats()!.backend);
+  if (backend === 'webgpu') {
+    const size = await page.evaluate(async () => {
+      const glue = (window as unknown as { glue: Glue }).glue;
+      const c = document.getElementById('c') as HTMLCanvasElement;
+      const { width, height, data } = await glue.fixture_gpu_read_pixels(c);
+      const read = document.createElement('canvas');
+      read.id = 'read';
+      read.width = width;
+      read.height = height;
+      read.style.display = 'none';
+      document.body.append(read);
+      read.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0);
+      return { shot: [width, height], backing: [c.width, c.height] };
+    });
+    expect(size.shot).toEqual(size.backing);
+    return;
+  }
   const png = await page.locator('#c').screenshot();
   const size = await page.evaluate(async (b64) => {
     const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();

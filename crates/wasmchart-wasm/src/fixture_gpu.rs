@@ -55,9 +55,14 @@ pub async fn fixture_render_gpu(
     let renderer = match cached(&canvas) {
         Some(r) => r,
         None => {
-            let r = GpuRenderer::new(canvas.clone(), pref())
+            let mut r = GpuRenderer::new(canvas.clone(), pref())
                 .await
                 .map_err(|e| JsError::new(&format!("{e:?}")))?;
+            // A WebGPU canvas is not readable from the page on every runner (software
+            // compositing shows it blank), so tests read its frames back through the GPU.
+            if r.backend() == Backend::WebGpu {
+                r.set_capture(true);
+            }
             let r = Rc::new(RefCell::new(r));
             RENDERERS.with(|all| all.borrow_mut().push((canvas, Rc::clone(&r))));
             r
@@ -84,4 +89,26 @@ pub fn fixture_gpu_stats() -> JsValue {
     set("instances", stats.instances.into());
     set("backend", backend.as_str().into());
     obj.into()
+}
+
+/// The last frame drawn on `canvas` as `{ width, height, data }` (`data` is RGBA bytes, rows
+/// tightly packed), copied out by the GPU. Rejects when the canvas has no WebGPU renderer or no
+/// frame yet; WebGL2 canvases are read from the page instead.
+#[wasm_bindgen]
+pub async fn fixture_gpu_read_pixels(canvas: HtmlCanvasElement) -> Result<JsValue, JsError> {
+    let capture = cached(&canvas)
+        .and_then(|r| r.borrow().capture())
+        .ok_or_else(|| JsError::new("no captured frame for this canvas"))?;
+    let (width, height, rgba) = capture
+        .read()
+        .await
+        .map_err(|e| JsError::new(&format!("{e:?}")))?;
+    let obj = js_sys::Object::new();
+    let set = |k: &str, v: JsValue| {
+        let _ = js_sys::Reflect::set(&obj, &k.into(), &v);
+    };
+    set("width", width.into());
+    set("height", height.into());
+    set("data", js_sys::Uint8Array::from(rgba.as_slice()).into());
+    Ok(obj.into())
 }
