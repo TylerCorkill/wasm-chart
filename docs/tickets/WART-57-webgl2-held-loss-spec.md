@@ -31,7 +31,7 @@ WART-40 (GPU device and context loss) tests `setData` called while the GPU is lo
 - On WebGPU, `loseDevice({ hold: true })` is not supported: it logs `console.error('wasmchart: loseDevice({ hold }) is WebGL2 only')` and does nothing; `restoreDevice()` is a no-op. (The WebGPU spec keeps its stub.)
 - If `WEBGL_lose_context` is absent: same `console.error` as today, nothing else happens.
 - While held: `setData` / `update` never throw, their stages run (counter `ingest` +1), nothing renders (`render` unchanged), `whenRendered()` stays pending. After `restoreDevice()`: `whenRendered()` resolves, `render` rises by 1 per live chart, and the redrawn pixels and `svg()` show the new data.
-- Only `hold: true` sets a "held" flag. `restoreDevice()` does nothing unless that flag is set, and clears it. A second `loseDevice({ hold: true })` while already lost or held does nothing (no second `loseContext()`). `restoreDevice()` never touches the restore scheduled by a default `loseDevice()`. The hook does not guard against `restoreDevice()` being called before `webglcontextlost` was dispatched; the spec waits five rAFs first. The WebGPU `console.error` is a misuse guard only; no spec calls it.
+- Only `hold: true` sets a "held" flag. `restoreDevice()` does nothing unless that flag is set, and clears it. Any `loseDevice(...)` call (held or default) while a hold is pending does nothing (no second `loseContext()`, no scheduled restore), so a hold only ends through `restoreDevice()`. `loseDevice({ hold: false })` and `loseDevice({})` behave exactly like `loseDevice()`. `restoreDevice()` never touches the restore scheduled by a default `loseDevice()`. The hook does not guard against `restoreDevice()` being called before `webglcontextlost` was dispatched; the spec waits five rAFs first. The WebGPU `console.error` is a misuse guard only; no spec calls it.
 - Hold must survive more than one animation frame; the spec waits five rAFs while lost, as the WebGPU variant does.
 
 ## API
@@ -72,6 +72,8 @@ Playwright, `packages/conformance/tests/gpu-loss.spec.ts`, via the root config, 
 - Q: Start before WART-40 merges? → A: no; `depends-on: [WART-40]`, wait for PR #62 to merge (C9). If merged code differs from this ticket's names or wording, follow the merged code and note the difference in the PR (author)
 - Q: Hold edge cases, premature restore, WebGPU hold misuse, README wording? → A: as written in Behaviour; README gets one short line naming `hold`, `restoreDevice()` (always pair them) and WebGL2-only (author)
 - Q: Repeat-20 evidence and PR title? → A: paste the Playwright summary line in the PR; title `test(gpu): hold a WebGL2 loss in the setData-while-lost spec (WART-57)` (author, repo: C2)
+- Q: Default `loseDevice()` while a hold is pending? → A: no-op, same as a second hold (author, round 2)
+- Q: Assumptions (hold/`{}` equal default; reuse existing helpers; no recovery timeout fires during the hold; PR evidence and title) → A: all correct; if a timeout does fire, the unforeseen clause applies (author)
 - Q: Merge flow? → A: PR from the Linear branch, squash-merged on green CI (repo: D16, C1, C2)
 
 ## If something unforeseen comes up
@@ -92,3 +94,7 @@ Pick the simplest option that meets the acceptance criteria and explain it in th
 - C2 premature restore → no guard, spec waits rAFs (author)
 - C3 WebGPU hold error → misuse guard only (author)
 - C4 README wording → one short line (author)
+
+### Round 2: NOT READY
+- C1 default loseDevice while held → no-op (author)
+- Assumptions reviewed, all correct (author)
