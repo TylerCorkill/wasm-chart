@@ -8,6 +8,12 @@ interface FixtureGlue {
   fixture_render_canvas2d(canvas: HTMLCanvasElement, sceneJson: string, w: number, h: number, dpr: number): void;
 }
 
+interface GpuFixtureGlue {
+  default(opts: { module_or_path: string }): Promise<unknown>;
+  set_gpu_backend_pref(pref: string): void;
+  fixture_render_gpu(canvas: HTMLCanvasElement, sceneJson: string, w: number, h: number, dpr: number): Promise<void>;
+}
+
 function show(container: HTMLElement, text: string): void {
   const p = document.createElement('p');
   p.textContent = text;
@@ -15,20 +21,24 @@ function show(container: HTMLElement, text: string): void {
 }
 
 /** Replaces the chart area with a 640x400 canvas showing `tests/fixtures/<name>.scene.json`. */
-export async function runFixture(container: HTMLElement, name: string, renderer: string | null): Promise<void> {
-  if (renderer === 'gpu' || renderer === 'gpu-webgl2') {
-    show(container, 'fixture route supports renderer=canvas only');
-    return;
-  }
+export async function runFixture(
+  container: HTMLElement,
+  name: string,
+  renderer: string | null,
+  gpuBackend: string = 'auto',
+): Promise<void> {
+  const gpu = renderer === 'gpu' || renderer === 'gpu-webgl2';
   if (!/^[\w-]+$/.test(name)) {
     show(container, `unknown fixture: ${name}`);
     return;
   }
   const fs = `/@fs${__REPO_ROOT__}`;
-  let glue: FixtureGlue;
+  const pkg = gpu ? 'gpu' : 'canvas';
+  let glue: FixtureGlue & GpuFixtureGlue;
   try {
-    glue = (await import(/* @vite-ignore */ `${fs}/packages/conformance/wasm/canvas.test.js`)) as FixtureGlue;
-    await glue.default({ module_or_path: `${fs}/packages/conformance/wasm/canvas.test.wasm` });
+    glue = (await import(/* @vite-ignore */ `${fs}/packages/conformance/wasm/${pkg}.test.js`)) as FixtureGlue &
+      GpuFixtureGlue;
+    await glue.default({ module_or_path: `${fs}/packages/conformance/wasm/${pkg}.test.wasm` });
   } catch {
     show(container, 'fixture build missing: run pnpm build:wasm:test');
     return;
@@ -44,7 +54,13 @@ export async function runFixture(container: HTMLElement, name: string, renderer:
     canvas.style.width = '640px';
     canvas.style.height = '400px';
     container.replaceChildren(canvas);
-    glue.fixture_render_canvas2d(canvas, json, 640, 400, window.devicePixelRatio);
+    if (gpu) {
+      // The backend follows the playground's WebGL2 option; it is read once, for this canvas.
+      glue.set_gpu_backend_pref(gpuBackend);
+      await glue.fixture_render_gpu(canvas, json, 640, 400, window.devicePixelRatio);
+    } else {
+      glue.fixture_render_canvas2d(canvas, json, 640, 400, window.devicePixelRatio);
+    }
   } catch (err) {
     show(container, err instanceof Error ? err.message : String(err));
   }

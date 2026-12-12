@@ -34,6 +34,9 @@ mod spike_gpu;
 #[cfg(all(feature = "gpu", target_arch = "wasm32"))]
 pub use gpu::{Handle, gpu_handle_new, set_gpu_backend_pref};
 
+#[cfg(all(feature = "fixtures", feature = "gpu", target_arch = "wasm32"))]
+mod fixture_gpu;
+
 #[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(all(feature = "fixtures", feature = "canvas"))]

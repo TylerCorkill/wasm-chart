@@ -1,0 +1,621 @@
+//! Device-free batching: turns a [`Scene`] into packed instance data and a draw list.
+//!
+//! Rules (see the module docs of [`crate::gpu`]):
+//! - Text marks and invalid marks (non-finite coordinates, a Path with fewer than 2 points, a
+//!   Point with radius <= 0, a stroke whose width is not a positive finite number) are dropped
+//!   before grouping.
+//! - Each maximal run of consecutive marks that use the same pipeline is one draw call, so draw
+//!   order is preserved. Path and Line share the segment pipeline.
+//! - Instance data of one pipeline lives in one or more *chunks*, each holding whole instances
+//!   and at most `max_buffer_size` bytes. A run that crosses a chunk boundary becomes extra
+//!   draws, one per chunk it touches.
+
+use wasmchart_core::scene::{Color, Mark, Scene, flatten, snap_line};
+
+/// Bytes of one [`RectInstance`].
+pub const RECT_STRIDE: usize = 20;
+/// Bytes of one [`SegmentInstance`].
+pub const SEGMENT_STRIDE: usize = 24;
+/// Bytes of one [`PointInstance`].
+pub const POINT_STRIDE: usize = 24;
+
+/// Which pipeline draws an instance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Filled rectangles.
+    Rect,
+    /// Stroked segments (Path and Line marks).
+    Segment,
+    /// Circles.
+    Point,
+}
+
+impl Kind {
+    /// Every kind, in the order the buffers are indexed.
+    pub const ALL: [Kind; 3] = [Kind::Rect, Kind::Segment, Kind::Point];
+
+    /// Bytes per instance.
+    pub const fn stride(self) -> usize {
+        match self {
+            Kind::Rect => RECT_STRIDE,
+            Kind::Segment => SEGMENT_STRIDE,
+            Kind::Point => POINT_STRIDE,
+        }
+    }
+
+    /// Index into per-kind arrays.
+    pub const fn index(self) -> usize {
+        match self {
+            Kind::Rect => 0,
+            Kind::Segment => 1,
+            Kind::Point => 2,
+        }
+    }
+}
+
+/// `r | g << 8 | b << 16 | a << 24`: read by the GPU as `Unorm8x4`, i.e. straight RGBA.
+pub fn pack_color(c: Color) -> u32 {
+    u32::from(c.r) | u32::from(c.g) << 8 | u32::from(c.b) << 16 | u32::from(c.a) << 24
+}
+
+/// One rectangle, 20 bytes: `x, y, w, h` (CSS px, `w` and `h` non-negative) and RGBA8.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RectInstance {
+    /// Left edge.
+    pub x: f32,
+    /// Top edge.
+    pub y: f32,
+    /// Width.
+    pub w: f32,
+    /// Height.
+    pub h: f32,
+    /// Packed straight RGBA8.
+    pub color: u32,
+}
+
+/// One butt-capped segment, 24 bytes: `ax, ay, bx, by, width` (CSS px) and RGBA8.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SegmentInstance {
+    /// Start x.
+    pub ax: f32,
+    /// Start y.
+    pub ay: f32,
+    /// End x.
+    pub bx: f32,
+    /// End y.
+    pub by: f32,
+    /// Stroke width.
+    pub width: f32,
+    /// Packed straight RGBA8.
+    pub color: u32,
+}
+
+/// One circle, 24 bytes: `x, y, radius, stroke_width` (CSS px) and fill and stroke RGBA8.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PointInstance {
+    /// Centre x.
+    pub x: f32,
+    /// Centre y.
+    pub y: f32,
+    /// Radius of the circle edge.
+    pub radius: f32,
+    /// Outline width, centred on the edge; 0 for no outline.
+    pub stroke_width: f32,
+    /// Packed straight RGBA8 fill.
+    pub fill: u32,
+    /// Packed straight RGBA8 outline (the fill colour when there is no outline).
+    pub stroke: u32,
+}
+
+fn put_f32(out: &mut Vec<u8>, v: f32) {
+    out.extend_from_slice(&v.to_le_bytes());
+}
+
+fn put_u32(out: &mut Vec<u8>, v: u32) {
+    out.extend_from_slice(&v.to_le_bytes());
+}
+
+impl RectInstance {
+    /// Appends the 20 little-endian bytes.
+    pub fn write(&self, out: &mut Vec<u8>) {
+        for v in [self.x, self.y, self.w, self.h] {
+            put_f32(out, v);
+        }
+        put_u32(out, self.color);
+    }
+}
+
+impl SegmentInstance {
+    /// Appends the 24 little-endian bytes.
+    pub fn write(&self, out: &mut Vec<u8>) {
+        for v in [self.ax, self.ay, self.bx, self.by, self.width] {
+            put_f32(out, v);
+        }
+        put_u32(out, self.color);
+    }
+}
+
+impl PointInstance {
+    /// Appends the 24 little-endian bytes.
+    pub fn write(&self, out: &mut Vec<u8>) {
+        for v in [self.x, self.y, self.radius, self.stroke_width] {
+            put_f32(out, v);
+        }
+        put_u32(out, self.fill);
+        put_u32(out, self.stroke);
+    }
+}
+
+/// One draw call: `count` instances of `kind` starting at instance `first` of chunk `chunk`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Draw {
+    /// Pipeline.
+    pub kind: Kind,
+    /// Chunk of that pipeline's instance data.
+    pub chunk: usize,
+    /// First instance within the chunk.
+    pub first: u32,
+    /// Number of instances.
+    pub count: u32,
+}
+
+/// The packed instance data of a scene and the draws, in draw order.
+#[derive(Debug, Default)]
+pub struct Batches {
+    /// Per kind (see [`Kind::index`]): chunks of packed instances.
+    pub chunks: [Vec<Vec<u8>>; 3],
+    /// Draw list in draw order.
+    pub draws: Vec<Draw>,
+}
+
+impl Batches {
+    /// Total instances over all draws.
+    pub fn instances(&self) -> u32 {
+        self.draws.iter().map(|d| d.count).sum()
+    }
+}
+
+struct Builder {
+    out: Batches,
+    max_instances: [usize; 3],
+}
+
+impl Builder {
+    fn new(max_buffer_size: u64) -> Builder {
+        let cap = |stride: usize| {
+            usize::try_from(max_buffer_size / stride as u64)
+                .unwrap_or(usize::MAX)
+                .max(1)
+        };
+        Builder {
+            out: Batches::default(),
+            max_instances: [cap(RECT_STRIDE), cap(SEGMENT_STRIDE), cap(POINT_STRIDE)],
+        }
+    }
+
+    /// Appends one instance of `kind` through `write`, extending the current draw when it is the
+    /// same kind in the same chunk, else starting a new one.
+    fn push(&mut self, kind: Kind, write: impl FnOnce(&mut Vec<u8>)) {
+        let k = kind.index();
+        let stride = kind.stride();
+        let chunks = &mut self.out.chunks[k];
+        let full = chunks
+            .last()
+            .is_none_or(|c| c.len() / stride >= self.max_instances[k]);
+        if full {
+            chunks.push(Vec::new());
+        }
+        let chunk = chunks.len() - 1;
+        let buf = &mut chunks[chunk];
+        let index = (buf.len() / stride) as u32;
+        write(buf);
+        match self.out.draws.last_mut() {
+            Some(d) if d.kind == kind && d.chunk == chunk => d.count += 1,
+            _ => self.out.draws.push(Draw {
+                kind,
+                chunk,
+                first: index,
+                count: 1,
+            }),
+        }
+    }
+}
+
+fn stroke_ok(width: f32) -> bool {
+    width.is_finite() && width > 0.0
+}
+
+/// Packs `scene` for a device pixel ratio of `dpr` (used to snap Lines whose stroke asks for it).
+/// `max_buffer_size` bounds the bytes of every chunk.
+pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
+    let mut b = Builder::new(max_buffer_size);
+    for mark in &scene.marks {
+        if !mark.is_finite() {
+            continue;
+        }
+        match mark {
+            Mark::Rect { rect, fill, .. } => {
+                let (x0, y0, x1, y1) = rect.bounds();
+                let inst = RectInstance {
+                    x: x0,
+                    y: y0,
+                    w: x1 - x0,
+                    h: y1 - y0,
+                    color: pack_color(fill.color),
+                };
+                b.push(Kind::Rect, |o| inst.write(o));
+            }
+            Mark::Path {
+                pts, curve, stroke, ..
+            } => {
+                if pts.len() < 2 || !stroke_ok(stroke.width) {
+                    continue;
+                }
+                let color = pack_color(stroke.color);
+                let pts = flatten(pts, *curve);
+                for w in pts.windows(2) {
+                    let inst = SegmentInstance {
+                        ax: w[0].x,
+                        ay: w[0].y,
+                        bx: w[1].x,
+                        by: w[1].y,
+                        width: stroke.width,
+                        color,
+                    };
+                    b.push(Kind::Segment, |o| inst.write(o));
+                }
+            }
+            Mark::Line { a, b: end, stroke } => {
+                if !stroke_ok(stroke.width) {
+                    continue;
+                }
+                let (a, end, width) = if stroke.snap {
+                    snap_line(*a, *end, stroke.width, dpr)
+                } else {
+                    (*a, *end, stroke.width)
+                };
+                let inst = SegmentInstance {
+                    ax: a.x,
+                    ay: a.y,
+                    bx: end.x,
+                    by: end.y,
+                    width,
+                    color: pack_color(stroke.color),
+                };
+                b.push(Kind::Segment, |o| inst.write(o));
+            }
+            Mark::Point {
+                at, radius, style, ..
+            } => {
+                if *radius <= 0.0 {
+                    continue;
+                }
+                let fill = pack_color(style.fill);
+                let (stroke_width, stroke) = match &style.stroke {
+                    Some(s) if stroke_ok(s.width) => (s.width, pack_color(s.color)),
+                    _ => (0.0, fill),
+                };
+                let inst = PointInstance {
+                    x: at.x,
+                    y: at.y,
+                    radius: *radius,
+                    stroke_width,
+                    fill,
+                    stroke,
+                };
+                b.push(Kind::Point, |o| inst.write(o));
+            }
+            Mark::Text { .. } => {}
+        }
+    }
+    b.out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wasmchart_core::scene::Anchor;
+    use wasmchart_core::scene::{
+        Cap, Curve, Fill, Font, HAlign, Join, PointStyle, Pt, Rect, Size, Stroke, TextRole, VAlign,
+    };
+
+    const RED: Color = Color::rgb(255, 0, 0);
+
+    fn stroke(width: f32, snap: bool) -> Stroke {
+        Stroke {
+            color: Color {
+                r: 1,
+                g: 2,
+                b: 3,
+                a: 4,
+            },
+            width,
+            dash: None,
+            join: Join::Miter,
+            cap: Cap::Butt,
+            snap,
+        }
+    }
+
+    fn rect(x: f32) -> Mark {
+        Mark::Rect {
+            rect: Rect::new(x, 2.0, 3.0, 4.0),
+            fill: Fill { color: RED },
+            hit: None,
+        }
+    }
+
+    fn path(n: usize) -> Mark {
+        Mark::Path {
+            pts: (0..n).map(|i| Pt::new(i as f32, 1.0)).collect(),
+            curve: Curve::Linear,
+            stroke: stroke(2.0, false),
+            hit: None,
+        }
+    }
+
+    fn line(snap: bool) -> Mark {
+        Mark::Line {
+            a: Pt::new(0.0, 10.3),
+            b: Pt::new(5.0, 10.3),
+            stroke: stroke(1.0, snap),
+        }
+    }
+
+    fn point(radius: f32) -> Mark {
+        Mark::Point {
+            at: Pt::new(7.0, 8.0),
+            radius,
+            style: PointStyle {
+                fill: RED,
+                stroke: None,
+            },
+            hit: None,
+        }
+    }
+
+    fn text() -> Mark {
+        Mark::Text {
+            at: Pt::new(0.0, 0.0),
+            text: "x".into(),
+            font: Font {
+                family: "sans-serif".into(),
+                size: 12.0,
+                weight: 400,
+                italic: false,
+            },
+            anchor: Anchor {
+                h: HAlign::Start,
+                v: VAlign::Top,
+            },
+            color: RED,
+            rotate_deg: 0.0,
+            role: TextRole::Other,
+        }
+    }
+
+    fn scene(marks: Vec<Mark>) -> Scene {
+        let mut s = Scene::new(Size { w: 10.0, h: 10.0 }, Color::rgb(255, 255, 255));
+        s.marks = marks;
+        s
+    }
+
+    fn runs(b: &Batches) -> Vec<(Kind, u32)> {
+        b.draws.iter().map(|d| (d.kind, d.count)).collect()
+    }
+
+    const BIG: u64 = 1 << 30;
+
+    #[test]
+    fn consecutive_same_kind_marks_are_one_draw() {
+        let b = build(&scene(vec![rect(0.0), rect(1.0), rect(2.0)]), 1.0, BIG);
+        assert_eq!(runs(&b), [(Kind::Rect, 3)]);
+        assert_eq!(b.chunks[Kind::Rect.index()][0].len(), 3 * RECT_STRIDE);
+    }
+
+    #[test]
+    fn draw_order_is_preserved_across_kinds() {
+        let b = build(
+            &scene(vec![rect(0.0), path(3), line(false), point(2.0), rect(1.0)]),
+            1.0,
+            BIG,
+        );
+        assert_eq!(
+            runs(&b),
+            [
+                (Kind::Rect, 1),
+                (Kind::Segment, 3), // 2 from the path, 1 from the line
+                (Kind::Point, 1),
+                (Kind::Rect, 1),
+            ]
+        );
+        // The two rect runs share one chunk: the second starts at instance 1.
+        assert_eq!(b.draws[3].first, 1);
+        assert_eq!(b.instances(), 6);
+    }
+
+    #[test]
+    fn text_and_invalid_marks_are_dropped_and_runs_merge_across_them() {
+        let nan = Mark::Rect {
+            rect: Rect {
+                x: f32::NAN,
+                y: 0.0,
+                w: 1.0,
+                h: 1.0,
+            },
+            fill: Fill { color: RED },
+            hit: None,
+        };
+        let zero_width = Mark::Line {
+            a: Pt::new(0.0, 0.0),
+            b: Pt::new(1.0, 1.0),
+            stroke: stroke(0.0, false),
+        };
+        let b = build(
+            &scene(vec![
+                rect(0.0),
+                text(),
+                nan,
+                path(1),
+                point(0.0),
+                point(-1.0),
+                zero_width,
+                rect(1.0),
+            ]),
+            1.0,
+            BIG,
+        );
+        assert_eq!(runs(&b), [(Kind::Rect, 2)]);
+    }
+
+    #[test]
+    fn a_path_of_n_points_is_n_minus_one_segments() {
+        let b = build(&scene(vec![path(1001)]), 1.0, BIG);
+        assert_eq!(runs(&b), [(Kind::Segment, 1000)]);
+    }
+
+    #[test]
+    fn rect_packing_is_little_endian_and_flips_negative_extents() {
+        let m = Mark::Rect {
+            rect: Rect {
+                x: 10.0,
+                y: 20.0,
+                w: -4.0,
+                h: 5.0,
+            },
+            fill: Fill {
+                color: Color {
+                    r: 0x11,
+                    g: 0x22,
+                    b: 0x33,
+                    a: 0x44,
+                },
+            },
+            hit: None,
+        };
+        let b = build(&scene(vec![m]), 1.0, BIG);
+        let mut want = Vec::new();
+        for v in [6.0f32, 20.0, 4.0, 5.0] {
+            want.extend_from_slice(&v.to_le_bytes());
+        }
+        want.extend_from_slice(&[0x11, 0x22, 0x33, 0x44]);
+        assert_eq!(b.chunks[0][0], want);
+        assert_eq!(
+            pack_color(Color {
+                r: 1,
+                g: 2,
+                b: 3,
+                a: 4
+            }),
+            0x0403_0201
+        );
+    }
+
+    #[test]
+    fn segment_and_point_layouts() {
+        let b = build(&scene(vec![path(2), point(2.5)]), 1.0, BIG);
+        let seg = &b.chunks[Kind::Segment.index()][0];
+        assert_eq!(seg.len(), SEGMENT_STRIDE);
+        let f = |bytes: &[u8], i: usize| {
+            f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap())
+        };
+        assert_eq!(
+            [f(seg, 0), f(seg, 1), f(seg, 2), f(seg, 3), f(seg, 4)],
+            [0.0, 1.0, 1.0, 1.0, 2.0]
+        );
+        assert_eq!(&seg[20..], &[1, 2, 3, 4]);
+        let pt = &b.chunks[Kind::Point.index()][0];
+        assert_eq!(pt.len(), POINT_STRIDE);
+        // No stroke: width 0 and the stroke colour equals the fill.
+        assert_eq!(
+            [f(pt, 0), f(pt, 1), f(pt, 2), f(pt, 3)],
+            [7.0, 8.0, 2.5, 0.0]
+        );
+        assert_eq!(&pt[16..20], &pt[20..24]);
+        assert_eq!(&pt[16..20], &[255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn point_with_stroke_keeps_its_colour_and_width() {
+        let m = Mark::Point {
+            at: Pt::new(0.0, 0.0),
+            radius: 3.0,
+            style: PointStyle {
+                fill: RED,
+                stroke: Some(stroke(1.5, false)),
+            },
+            hit: None,
+        };
+        let b = build(&scene(vec![m]), 1.0, BIG);
+        let pt = &b.chunks[Kind::Point.index()][0];
+        assert_eq!(f32::from_le_bytes(pt[12..16].try_into().unwrap()), 1.5);
+        assert_eq!(&pt[20..24], &[1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn snapped_lines_snap_and_unsnapped_lines_are_unchanged() {
+        let f = |b: &Batches, i: usize| {
+            let c = &b.chunks[Kind::Segment.index()][0];
+            f32::from_le_bytes(c[i * 4..i * 4 + 4].try_into().unwrap())
+        };
+        let plain = build(&scene(vec![line(false)]), 2.0, BIG);
+        assert_eq!(f(&plain, 1), 10.3);
+        assert_eq!(f(&plain, 4), 1.0);
+        let snapped = build(&scene(vec![line(true)]), 2.0, BIG);
+        // dpr 2, width 1 -> 2 device px (even): y = round(20.6) / 2 = 10.5.
+        assert_eq!(f(&snapped, 1), 10.5);
+        assert_eq!(f(&snapped, 4), 1.0);
+    }
+
+    #[test]
+    fn runs_larger_than_the_buffer_limit_split_into_extra_draws() {
+        // Room for 4 rects per chunk.
+        let max = (4 * RECT_STRIDE) as u64;
+        let marks = (0..10).map(|i| rect(i as f32)).collect();
+        let b = build(&scene(marks), 1.0, max);
+        assert_eq!(
+            b.draws
+                .iter()
+                .map(|d| (d.chunk, d.first, d.count))
+                .collect::<Vec<_>>(),
+            [(0, 0, 4), (1, 0, 4), (2, 0, 2)]
+        );
+        assert!(b.chunks[0].iter().all(|c| c.len() <= max as usize));
+        assert_eq!(b.instances(), 10);
+    }
+
+    #[test]
+    fn a_partial_chunk_is_continued_by_the_next_run_of_the_same_kind() {
+        let max = (3 * RECT_STRIDE) as u64;
+        let b = build(
+            &scene(vec![rect(0.0), point(1.0), rect(1.0), rect(2.0), rect(3.0)]),
+            1.0,
+            max,
+        );
+        assert_eq!(
+            b.draws
+                .iter()
+                .map(|d| (d.kind, d.chunk, d.first, d.count))
+                .collect::<Vec<_>>(),
+            [
+                (Kind::Rect, 0, 0, 1),
+                (Kind::Point, 0, 0, 1),
+                (Kind::Rect, 0, 1, 2),
+                (Kind::Rect, 1, 0, 1),
+            ]
+        );
+    }
+
+    #[test]
+    fn empty_scene_has_no_draws() {
+        let b = build(&scene(vec![]), 1.0, BIG);
+        assert!(b.draws.is_empty());
+        assert_eq!(b.instances(), 0);
+    }
+
+    #[test]
+    fn a_buffer_limit_below_one_instance_still_makes_progress() {
+        let b = build(&scene(vec![rect(0.0), rect(1.0)]), 1.0, 1);
+        assert_eq!(b.draws.len(), 2);
+    }
+}
