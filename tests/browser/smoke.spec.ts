@@ -36,6 +36,11 @@ test('both packages load their wasm and the browser has the expected graphics su
     expect(r.webgpuAdapter).toBe(false);
   } else {
     testInfo.annotations.push({ type: 'webgl2', description: String(r.webgl2) });
-    expect(r.webgl2, `${project} WebGL2`).toBe(true);
+    // Playwright's Firefox has no WebGL2 on the headless GitHub-hosted Linux runner, so the
+    // assertion is skipped there. Revisit when Firefox becomes gating: WART-51
+    // (https://linear.app/theboiler/issue/WART-51).
+    if (!(project === 'firefox' && process.env.CI)) {
+      expect(r.webgl2, `${project} WebGL2`).toBe(true);
+    }
   }
 });
