@@ -1,0 +1,7 @@
+{
+  "name": "empty-axes",
+  "width": 640,
+  "height": 400,
+  "dpr": [1, 2],
+  "scene": "tests/fixtures/empty-axes.scene.json"
+}

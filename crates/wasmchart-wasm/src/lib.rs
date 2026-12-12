@@ -44,6 +44,13 @@ mod fixture_canvas;
 #[cfg(feature = "canvas")]
 pub use canvas::Handle;
 
+#[cfg(all(
+    feature = "fixtures",
+    target_arch = "wasm32",
+    any(feature = "canvas", feature = "gpu")
+))]
+mod fixture_scene;
+
 mod text;
 #[cfg(all(feature = "fixtures", target_arch = "wasm32"))]
 pub use text::fixture_text_width;

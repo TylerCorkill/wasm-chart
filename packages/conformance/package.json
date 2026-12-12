@@ -5,6 +5,12 @@
   "type": "module",
   "license": "MIT OR Apache-2.0",
   "scripts": {
-    "dev": "vite"
+    "dev": "vite",
+    "test": "pnpm -w build:wasm:test && pnpm -w exec playwright test packages/conformance"
+  },
+  "devDependencies": {
+    "@types/pngjs": "6.0.5",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0"
   }
 }
