@@ -15,6 +15,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 const W020 = { code: 'W020', path: 'data.values', message: '10 non-finite values dropped' };
 const handle: WasmHandle = {
   set_size: () => undefined,
+  resize: () => undefined,
   set_datasets: () => undefined,
   warnings: () => [W020],
   render: () => undefined,

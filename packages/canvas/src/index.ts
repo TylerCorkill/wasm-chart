@@ -53,7 +53,8 @@ const makeHandle: MakeHandle<typeof glue> = (wasm, canvas) => new wasm.Handle(ca
  * Creates a chart in `el`: appends a canvas sized to `el` and draws once the engine is
  * loaded. The chart type must have been passed to `register()`, or this throws a
  * `ChartSpecError`. Returns at once; load, build and draw errors are reported with
- * `console.error`.
+ * `console.error`. The chart fills the content box of `el` and follows it (and the device
+ * pixel ratio) as it changes; `el` needs a definite size and no padding.
  */
 export const createChart: (el: HTMLElement, spec: ChartSpec) => Chart = /* @__PURE__ */ createChartFactory({
   loader,

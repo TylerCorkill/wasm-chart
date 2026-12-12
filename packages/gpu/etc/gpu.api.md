@@ -31,6 +31,7 @@ export interface Chart<S extends ChartSpec = ChartSpec> {
     on(event: 'hover' | 'click', fn: (e: ChartPointerEvent) => void): () => void;
     // (undocumented)
     on(event: 'leave', fn: (e: ChartLeaveEvent) => void): () => void;
+    resize(): void;
     setData(seriesId: string, columns: DataInput): void;
     toSVG(): string;
     update(partial: DeepPartial<S>): void;

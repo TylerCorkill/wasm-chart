@@ -3,6 +3,7 @@ import type { WasmHandle } from './define-chart';
 import type { ChartSpec } from './generated/spec';
 import { ChartHandle, chartDefOf, makeCanvas, type Chart, type HandleConfig } from './handle';
 import type { Glue, Loader } from './loader';
+import { measure } from './resize';
 
 export type { Chart } from './handle';
 
@@ -35,18 +36,11 @@ export function createChartFactory<E extends Glue>(cfg: {
     }
     const def = chartDefOf(spec);
 
-    const dpr = globalThis.devicePixelRatio || 1;
-    const cssW = el.clientWidth;
-    const cssH = el.clientHeight;
-    const canvas = makeCanvas(el.ownerDocument, cssW, cssH, dpr);
+    const canvas = makeCanvas(el.ownerDocument);
     labelCanvas(canvas, spec);
     el.appendChild(canvas);
 
-    const handle = new ChartHandle(cfg as unknown as HandleConfig, spec, def, canvas, {
-      cssW,
-      cssH,
-      dpr,
-    });
+    const handle = new ChartHandle(cfg as unknown as HandleConfig, spec, def, canvas, el, measure(el));
     // Keep the accessible name current: after every successful update/setData, and on the new
     // canvas after a type change (WART-41).
     let current = canvas;
