@@ -152,6 +152,9 @@ mod renderer {
     /// The staging buffer of the last captured frame.
     struct CaptureBuffer {
         buffer: wgpu::Buffer,
+        /// Offscreen colour target the frame is drawn into instead of the surface, so the copy
+        /// never reads a swapchain texture (some software WebGPU stacks lose the device on that).
+        target: Option<wgpu::Texture>,
         width: u32,
         height: u32,
         padded_row: u32,
@@ -462,6 +465,7 @@ mod renderer {
                         usage: wgpu::BufferUsages::COPY_DST,
                         mapped_at_creation: false,
                     }),
+                    target: None,
                     width: 0,
                     height: 0,
                     padded_row: 0,
@@ -603,9 +607,40 @@ mod renderer {
             }
             self.queue.write_buffer(&self.uniform, 0, &bytes);
 
-            let surface_view = frame
-                .texture
-                .create_view(&wgpu::TextureViewDescriptor::default());
+            if let Some(c) = &mut self.capture {
+                let padded_row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+                if c.target.is_none() || (c.width, c.height, c.padded_row) != (w, h, padded_row) {
+                    c.buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("wasmchart capture"),
+                        size: u64::from(padded_row) * u64::from(h),
+                        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                        mapped_at_creation: false,
+                    });
+                    c.target = Some(self.device.create_texture(&wgpu::TextureDescriptor {
+                        label: Some("wasmchart capture target"),
+                        size: wgpu::Extent3d {
+                            width: w,
+                            height: h,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: self.config.format,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                            | wgpu::TextureUsages::COPY_SRC,
+                        view_formats: &[],
+                        texture_binding_view_dimension: None,
+                    }));
+                    (c.width, c.height, c.padded_row) = (w, h, padded_row);
+                }
+            }
+            let surface_view = match self.capture.as_ref().and_then(|c| c.target.as_ref()) {
+                Some(t) => t.create_view(&wgpu::TextureViewDescriptor::default()),
+                None => frame
+                    .texture
+                    .create_view(&wgpu::TextureViewDescriptor::default()),
+            };
             let (view, resolve, store) = match &self.msaa {
                 Some(msaa) => (msaa, Some(&surface_view), wgpu::StoreOp::Discard),
                 None => (&surface_view, None, wgpu::StoreOp::Store),
@@ -646,20 +681,11 @@ mod renderer {
                     pass.draw(0..4, 0..d.count);
                 }
             }
-            if let Some(c) = &mut self.capture {
-                let padded_row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-                if (c.width, c.height, c.padded_row) != (w, h, padded_row) {
-                    c.buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-                        label: Some("wasmchart capture"),
-                        size: u64::from(padded_row) * u64::from(h),
-                        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-                        mapped_at_creation: false,
-                    });
-                    (c.width, c.height, c.padded_row) = (w, h, padded_row);
-                }
+            if let Some(c) = &self.capture {
+                let padded_row = c.padded_row;
                 encoder.copy_texture_to_buffer(
                     wgpu::TexelCopyTextureInfo {
-                        texture: &frame.texture,
+                        texture: c.target.as_ref().expect("capture target"),
                         mip_level: 0,
                         origin: wgpu::Origin3d::ZERO,
                         aspect: wgpu::TextureAspect::All,
