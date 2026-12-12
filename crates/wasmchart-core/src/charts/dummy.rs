@@ -62,6 +62,7 @@ impl ChartKind for Dummy {
             utc: false,
             title: None,
             grid: None,
+            tick_suffix: None,
         };
         AxesOptions {
             x: axis.clone(),

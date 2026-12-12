@@ -120,7 +120,6 @@ mod renderer {
     use wasm_bindgen::{JsCast, JsValue};
     use wasmchart_core::scene::{Color, Scene, Size};
     use web_sys::{HtmlCanvasElement, ImageBitmapRenderingContext, WebGl2RenderingContext};
-    use wgpu::util::DeviceExt;
 
     use super::batch::{self, Kind};
     use super::buffers::GrowBuffer;
@@ -303,6 +302,9 @@ mod renderer {
             canvas: HtmlCanvasElement,
             shared: Rc<GpuShared>,
         ) -> Result<Self, RenderError> {
+            if let Some(why) = shared.lost() {
+                return Err(device_err(format!("the gpu device was lost {why}")));
+            }
             let (target, format, sample_count, can_capture) = match shared.gl() {
                 Some(gl) => {
                     let ctx = context_as::<ImageBitmapRenderingContext>(
@@ -334,13 +336,18 @@ mod renderer {
             };
             let linearize = format.remove_srgb_suffix() != format;
             let pipelines = shared.pipelines(format, sample_count);
-            let uniform = shared
-                .device()
-                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("wasmchart globals"),
-                    contents: &[0u8; UNIFORM_SIZE as usize],
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                });
+            // Not `create_buffer_init`: a buffer mapped at creation throws a RangeError (which
+            // wgpu unwraps into a panic) when the device is lost or cannot map memory, and
+            // `write_buffer` on a lost device is a no-op.
+            let uniform = shared.device().create_buffer(&wgpu::BufferDescriptor {
+                label: Some("wasmchart globals"),
+                size: UNIFORM_SIZE,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            shared
+                .queue()
+                .write_buffer(&uniform, 0, &[0u8; UNIFORM_SIZE as usize]);
             let globals = shared
                 .device()
                 .create_bind_group(&wgpu::BindGroupDescriptor {
@@ -442,6 +449,13 @@ mod renderer {
                     wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
                 ),
             })
+        }
+
+        /// Why the page's GPU device was lost, or `None` while it is usable. After a loss
+        /// `render` skips its frames (one `console.error`); create a new renderer to get a new
+        /// device.
+        pub fn lost(&self) -> Option<String> {
+            self.shared.lost()
         }
 
         /// Counters of the last `render` call.
@@ -581,6 +595,10 @@ mod renderer {
                 return;
             }
             let shared = Rc::clone(&self.shared);
+            if let Some(why) = shared.lost() {
+                self.report(&format!("the gpu device was lost {why}"));
+                return;
+            }
             let limit = f64::from(shared.max_texture_dimension());
             if w > limit || h > limit {
                 self.report("the canvas is larger than the device's maximum texture size");

@@ -1,0 +1,25 @@
+{
+  "name": "@wasmchart/trim",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "files": ["dist", "bin", "scripts"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "bin": { "wasmchart-assert-exports": "./bin/assert-exports.mjs" },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "pretest": "tsup",
+    "test": "vitest run --root ../.. packages/trim"
+  },
+  "dependencies": {
+    "binaryen": "132.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2"
+  }
+}

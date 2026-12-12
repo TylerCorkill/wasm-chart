@@ -125,6 +125,7 @@ impl ChartKind for Probe {
             utc: false,
             title: None,
             grid: None,
+            tick_suffix: None,
         };
         AxesOptions {
             x: axis(ScaleKind::Linear),
@@ -215,6 +216,7 @@ fn a_time_axis_builds_in_utc_and_in_a_supplied_zone() {
         utc,
         title: None,
         grid: None,
+        tick_suffix: None,
     };
     let domain = [1_767_225_600_000.0, 1_767_312_000_000.0];
     let utc = make_scale(&opts(true), |_| 3_600_000.0, domain, [0.0, 100.0], Some(4)).unwrap();

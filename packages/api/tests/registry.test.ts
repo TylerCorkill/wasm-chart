@@ -31,6 +31,11 @@ function fakeHandle(calls: string[], warnings: WasmHandle['warnings'] = () => []
       return warnings();
     },
     render: () => void calls.push('render'),
+    replace_dataset: () => undefined,
+    release_dataset: () => undefined,
+    apply_spec: () => undefined,
+    apply_spec_uncounted: () => undefined,
+    to_svg: () => '',
     free: () => undefined,
   };
 }

@@ -2,7 +2,8 @@
 export const VERSION = '0.0.0';
 
 export { createLoader, type Glue, type InitOptions, type Loader } from './loader';
-export { createChartFactory, type Chart, type MakeHandle } from './create-chart';
+export { createChartFactory, type MakeHandle } from './create-chart';
+export type { Chart, DeepPartial } from './handle';
 export {
   defineChart,
   type BuildFn,
@@ -11,6 +12,7 @@ export {
   type WasmHandle,
 } from './define-chart';
 export { getChart, register } from './registry';
+export { histogram } from './charts/histogram';
 export { line } from './charts/line';
 export { setWarningsEnabled, warn, type WarningEntry } from './warn';
 export { ChartSpecError } from './errors';

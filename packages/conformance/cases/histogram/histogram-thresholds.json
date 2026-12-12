@@ -1,0 +1,2 @@
+{ "name": "histogram-thresholds", "width": 640, "height": 400, "dpr": [1, 2],
+  "scene": "tests/snapshots/scene__histogram-thresholds.snap.json" }

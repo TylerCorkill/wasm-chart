@@ -37,13 +37,25 @@ function line3x20Markers(): object {
   return { ...spec, markers: true, series: spec.series.map((s, i) => ({ ...s, name: `Series ${i + 1}` })) };
 }
 
-let lastValidSpec: object = line3x20();
+/** `histogram`: `normal1000`, default settings (WART-34). */
+function histogramNormal1000(): object {
+  const gen = new Gen(42);
+  return { type: 'histogram', data: { values: Array.from({ length: 1000 }, () => gen.normal()) } };
+}
+
+const EXAMPLES: Record<string, () => object> = { line: line3x20, histogram: histogramNormal1000 };
+const exampleSelect = document.getElementById('example') as HTMLSelectElement;
+const askedExample = params.get('example') ?? '';
+const example = Object.hasOwn(EXAMPLES, askedExample) ? askedExample : 'line';
+
+let lastValidSpec: object = EXAMPLES[example]!();
 let observer: MutationObserver | undefined;
 /** The one init({ gpu }) call of this page load, and the gpu package's createChart. */
 let gpuReady: Promise<CreateChart> | undefined;
 
 function writeUrl(next: Renderer): string {
   const q = new URLSearchParams({ renderer: next });
+  if (example !== 'line') q.set('example', example);
   if (gpuBackendParam !== null) q.set('gpuBackend', gpuBackendParam);
   return `${location.pathname}?${q}`;
 }
@@ -55,7 +67,7 @@ function gpuBackend(): Backend {
 function loadGpu(): Promise<CreateChart> {
   gpuReady ??= import('@wasmchart/gpu').then(async (gpu) => {
     await gpu.init({ gpu: { backend: gpuBackend() } });
-    gpu.register(gpu.line);
+    gpu.register(gpu.line, gpu.histogram);
     return gpu.createChart;
   });
   return gpuReady;
@@ -80,7 +92,7 @@ async function render(spec: object): Promise<void> {
     }
   } else {
     const canvasPkg = await import('@wasmchart/canvas');
-    canvasPkg.register(canvasPkg.line);
+    canvasPkg.register(canvasPkg.line, canvasPkg.histogram);
     createChart = canvasPkg.createChart;
   }
   if (pkg !== (renderer === 'canvas' ? 'canvas' : 'gpu')) return; // switched again meanwhile
@@ -130,6 +142,14 @@ function syncCurveSelect(spec: object): void {
   const curve = (spec as { curve?: unknown }).curve;
   curveSelect.value = curve === 'step' || curve === 'monotone' ? curve : 'linear';
 }
+
+exampleSelect.value = example;
+exampleSelect.addEventListener('change', () => {
+  // Reload with the chosen example: the URL carries it, like the renderer.
+  const q = new URLSearchParams(location.search);
+  q.set('example', exampleSelect.value);
+  location.search = q.toString();
+});
 
 curveSelect.addEventListener('change', () => {
   const spec = { ...lastValidSpec, curve: curveSelect.value as Curve };

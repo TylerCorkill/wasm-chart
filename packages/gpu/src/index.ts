@@ -4,6 +4,7 @@ import {
   createChartFactory,
   createLoader,
   defineChart,
+  histogram,
   line,
   register,
   VERSION,
@@ -12,6 +13,7 @@ import {
   type ChartSpec,
   type ColumnInput,
   type DataInput,
+  type DeepPartial,
   type MakeHandle,
 } from '@wasmchart/api';
 import { wrapGpuInit, type InitOptions } from './gpu-init';
@@ -31,10 +33,17 @@ const loader = /* @__PURE__ */ wrapGpuInit(
  */
 export const init: (options?: InitOptions) => Promise<void> = loader.init;
 
-// The handle lives as long as its canvas (dropping it would drop the WebGPU surface); update and
-// destroy arrive in WART-36. Concurrent calls share the page's one device (WART-26).
+// The handle lives as long as its chart (`destroy` frees it, dropping the WebGPU surface). Concurrent calls share the page's one device (WART-26).
 const makeHandle: MakeHandle<typeof glue> = async (wasm, canvas) => {
   const handle = await wasm.gpu_handle_new(canvas);
+  canvas.dataset.wasmchartBackend = handle.backend();
+  return handle;
+};
+
+// A type change makes its handle inside the synchronous `update`, on the device the chart's
+// first handle created.
+const makeHandleSync = (wasm: typeof glue, canvas: HTMLCanvasElement) => {
+  const handle = wasm.gpu_handle_new_sync(canvas);
   canvas.dataset.wasmchartBackend = handle.backend();
   return handle;
 };
@@ -48,11 +57,13 @@ const makeHandle: MakeHandle<typeof glue> = async (wasm, canvas) => {
 export const createChart: (el: HTMLElement, spec: ChartSpec) => Chart = /* @__PURE__ */ createChartFactory({
   loader,
   makeHandle,
+  makeHandleSync,
 });
 
 export {
   ChartSpecError,
   defineChart,
+  histogram,
   line,
   register,
   VERSION,
@@ -60,6 +71,7 @@ export {
   type ChartDef,
   type ColumnInput,
   type DataInput,
+  type DeepPartial,
   type InitOptions,
 };
 

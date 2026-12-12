@@ -14,7 +14,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{HtmlCanvasElement, OffscreenCanvas};
@@ -47,6 +47,8 @@ pub struct GpuShared {
     gl: Option<GlTarget>,
     pipelines: RefCell<Vec<(PipelineKey, Rc<Pipelines>)>>,
     msaa: RefCell<Option<MsaaSlot>>,
+    /// Why the device was lost, once it was (set by the device-lost callback).
+    lost: Arc<Mutex<Option<String>>>,
 }
 
 /// The WebGL2 route's single surface, on an `OffscreenCanvas`.
@@ -106,11 +108,18 @@ fn device_err(e: impl std::fmt::Display) -> RenderError {
 fn instance(backends: wgpu::Backends) -> wgpu::Instance {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = backends;
+    // WebGL2 fences only signal after the browser's event loop has turned, so with the default
+    // the resources of every frame drawn in that time (command buffers, views, deleted buffers)
+    // stay held, and a page that draws and destroys charts quickly grows wasm memory. GL
+    // orders its own commands, so deleting a resource the queued frames still use is safe:
+    // treat a submission as complete at the next maintenance (WART-36).
+    desc.backend_options.gl.fence_behavior = wgpu::GlFenceBehavior::AutoFinish;
     wgpu::Instance::new(desc)
 }
 
 async fn request_device(
     adapter: &wgpu::Adapter,
+    lost: Arc<Mutex<Option<String>>>,
 ) -> Result<(wgpu::Device, wgpu::Queue), RenderError> {
     let adapter_limits = adapter.limits();
     let mut limits =
@@ -127,10 +136,14 @@ async fn request_device(
     device.on_uncaptured_error(Arc::new(|e: wgpu::Error| {
         web_sys::console::error_1(&JsValue::from_str(&format!("wasmchart: gpu error: {e}")));
     }));
-    device.set_device_lost_callback(|reason, message| {
+    device.set_device_lost_callback(move |reason, message| {
+        let why = format!("({reason:?}): {message}");
         web_sys::console::error_1(&JsValue::from_str(&format!(
-            "wasmchart: gpu device lost ({reason:?}): {message}"
+            "wasmchart: gpu device lost {why}"
         )));
+        lost.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert(why);
     });
     Ok((device, queue))
 }
@@ -189,7 +202,9 @@ impl GpuShared {
     /// The page's shared GPU state, created by the first call with the page-level `pref`
     /// (`init({ gpu: { backend } })`). Concurrent callers await the same creation; later callers
     /// get the same state whatever `pref` they pass, because the backend is page-level. A failed
-    /// creation caches nothing, so a later call tries again.
+    /// creation caches nothing, so a later call tries again; so does a lost device (see
+    /// [`GpuShared::lost`]): the first call after the loss creates a new instance, adapter and
+    /// device, with that call's `pref`.
     ///
     /// - `Auto`: WebGPU when an adapter exists and a device can be made, else WebGL2.
     /// - `WebGpu`: WebGPU only; `RenderError::WebGpuUnavailable` without an adapter.
@@ -203,7 +218,14 @@ impl GpuShared {
         let role = STATE.with(|s| {
             let mut state = s.borrow_mut();
             match &mut *state {
-                State::Ready(shared) => Role::Ready(Rc::clone(shared)),
+                State::Ready(shared) if shared.lost().is_none() => Role::Ready(Rc::clone(shared)),
+                State::Ready(_) => {
+                    // The device was lost (destroyed or its instance went away). It never comes
+                    // back, so the next chart gets a new one; charts already on the old device
+                    // keep skipping their frames.
+                    *state = State::Initializing(Vec::new());
+                    Role::Lead
+                }
                 State::Initializing(waiters) => {
                     let slot = Rc::new(RefCell::new(None));
                     let resolver = Rc::new(RefCell::new(None));
@@ -258,6 +280,7 @@ impl GpuShared {
     }
 
     async fn create(pref: BackendPref) -> Result<GpuShared, RenderError> {
+        let lost = Arc::new(Mutex::new(None));
         if pref != BackendPref::WebGl2 {
             // `request_adapter` resolves to an error when `navigator.gpu` is missing or gives no
             // adapter. It is the only adapter request, so the page sees exactly one.
@@ -266,7 +289,9 @@ impl GpuShared {
                 .request_adapter(&wgpu::RequestAdapterOptions::default())
                 .await
             {
-                Ok(adapter) => request_device(&adapter).await.map(|(d, q)| (adapter, d, q)),
+                Ok(adapter) => request_device(&adapter, Arc::clone(&lost))
+                    .await
+                    .map(|(d, q)| (adapter, d, q)),
                 Err(_) if pref == BackendPref::WebGpu => {
                     return Err(RenderError::WebGpuUnavailable);
                 }
@@ -274,7 +299,7 @@ impl GpuShared {
             };
             match made {
                 Ok((adapter, device, queue)) => {
-                    return Ok(Self::build(inst, adapter, device, queue, None));
+                    return Ok(Self::build(inst, adapter, device, queue, None, lost));
                 }
                 Err(e) if pref == BackendPref::WebGpu => return Err(e),
                 Err(_) => {}
@@ -294,7 +319,7 @@ impl GpuShared {
             })
             .await
             .map_err(device_err)?;
-        let (device, queue) = request_device(&adapter).await?;
+        let (device, queue) = request_device(&adapter, Arc::clone(&lost)).await?;
         let caps = surface.get_capabilities(&adapter);
         let format =
             pick_format(&caps).ok_or_else(|| device_err("the surface offers no texture format"))?;
@@ -308,7 +333,7 @@ impl GpuShared {
             format,
             sample_count,
         };
-        Ok(Self::build(inst, adapter, device, queue, Some(gl)))
+        Ok(Self::build(inst, adapter, device, queue, Some(gl), lost))
     }
 
     fn build(
@@ -317,6 +342,7 @@ impl GpuShared {
         device: wgpu::Device,
         queue: wgpu::Queue,
         gl: Option<GlTarget>,
+        lost: Arc<Mutex<Option<String>>>,
     ) -> GpuShared {
         let limits = device.limits();
         let backend = match adapter.get_info().backend {
@@ -334,6 +360,7 @@ impl GpuShared {
             gl,
             pipelines: RefCell::new(Vec::new()),
             msaa: RefCell::new(None),
+            lost,
         };
         if let Some(gl) = &shared.gl {
             // The WebGL2 format is known now, so its pipelines are made with the device.
@@ -345,6 +372,21 @@ impl GpuShared {
     /// The backend the page resolved to.
     pub fn backend(&self) -> Backend {
         self.backend
+    }
+
+    /// The page's shared state if one was created and is still the current one; never creates.
+    pub fn current() -> Option<Rc<GpuShared>> {
+        STATE.with(|s| match &*s.borrow() {
+            State::Ready(shared) => Some(Rc::clone(shared)),
+            _ => None,
+        })
+    }
+
+    /// Why the device was lost (reason and message), or `None` while it is usable. A lost
+    /// device never comes back: renderers on it skip their frames, and the next
+    /// [`GpuShared::get_or_init`] makes a new one.
+    pub fn lost(&self) -> Option<String> {
+        self.lost.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// The shared device.

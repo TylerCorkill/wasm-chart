@@ -24,3 +24,4 @@ spikes/turbopack-trim/test-results/
 spikes/turbopack-trim/playwright-report/
 spikes/turbopack-trim/tsconfig.tsbuildinfo
 spikes/turbopack-trim/.next-start.log
+.budgets/

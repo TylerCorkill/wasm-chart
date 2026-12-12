@@ -277,6 +277,19 @@ importers:
         specifier: workspace:*
         version: link:../api
 
+  packages/trim:
+    dependencies:
+      binaryen:
+        specifier: 132.0.0
+        version: 132.0.0
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
   spikes/turbopack-trim:
     dependencies:
       '@wasmchart/canvas':

@@ -1,0 +1,6 @@
+---
+source: crates/wasmchart-render/tests/histogram.rs
+expression: scene.to_json().into_bytes()
+extension: json
+snapshot_kind: binary
+---
