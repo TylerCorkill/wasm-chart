@@ -1,0 +1,44 @@
+name: spike-turbopack-trim
+
+# WART-55 reproducer: renames the wasm in a Turbopack `next build` output and rewrites its
+# references. Manual only (C10): run with `gh workflow run spike-turbopack-trim.yml`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TZ: UTC
+
+jobs:
+  spike:
+    name: spike
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Read wasm-bindgen version from Cargo.lock
+        id: wbg
+        run: echo "version=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with:
+          tool: wasm-bindgen@${{ steps.wbg.outputs.version }}
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm build:wasm
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Run the spike
+        run: bash spikes/turbopack-trim/run.sh 2>&1 | tee "$RUNNER_TEMP/spike.log"
+        # run.sh exits 0 once it ran to completion; a FAIL line is a finding, not a CI failure (C8).
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '### spike-turbopack-trim'
+            echo '```'
+            grep -E '^(PASS|FAIL|SKIPPED|FINDING|headers|old name|new name)' "$RUNNER_TEMP/spike.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
