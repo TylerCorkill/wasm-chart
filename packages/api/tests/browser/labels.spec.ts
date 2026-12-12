@@ -19,13 +19,21 @@ interface Measured {
   svg: { left: number; right: number; cx: number; cy: number };
 }
 
-test('label spans sit within 1 px of the SVG snapshot text', async ({ page }) => {
+// The scene and its SVG snapshot: the empty axes (WART-23) and the 3-series line chart with a
+// legend (WART-31).
+const CASES = [
+  { name: 'empty-axes', svg: '/tests/snapshots/empty-axes.snap.svg', scene: '/tests/fixtures/empty-axes.scene.json', rotated: true },
+  { name: 'line-series-3', svg: '/tests/snapshots/line-series-3.snap.svg', scene: '/tests/snapshots/scene__line-series-3.snap.json', rotated: false },
+];
+
+for (const c of CASES) {
+test(`${c.name}: label spans sit within 1 px of the SVG snapshot text`, async ({ page }) => {
   await page.goto(PAGE);
   await page.waitForFunction(() => 'fixturePage' in window);
-  const rows = await page.evaluate(async () => {
+  const rows = await page.evaluate(async ({ svg, scene: scenePath }) => {
     const [svgText, scene, layerMod, fromScene] = await Promise.all([
-      fetch('/tests/snapshots/empty-axes.snap.svg').then((r) => r.text()),
-      fetch('/tests/fixtures/empty-axes.scene.json').then((r) => r.json()),
+      fetch(svg).then((r) => r.text()),
+      fetch(scenePath).then((r) => r.json()),
       import(/* @vite-ignore */ '/packages/api/src/labels/layer.ts'),
       import(/* @vite-ignore */ '/packages/api/src/labels/fromScene.ts'),
     ]);
@@ -61,10 +69,10 @@ test('label spans sit within 1 px of the SVG snapshot text', async ({ page }) =>
       span: box(spans[i]!.getBoundingClientRect()),
       svg: box(textRect(texts[i]!)),
     }));
-  });
+  }, c);
 
   expect(rows.length).toBeGreaterThan(10);
-  expect(rows.some((r: Measured) => r.rotated)).toBe(true);
+  expect(rows.some((r: Measured) => r.rotated)).toBe(c.rotated);
   const errors: string[] = [];
   const anchorX = (b: Measured['span'], h: Measured['h']): number => (h === 'start' ? b.left : h === 'end' ? b.right : b.cx);
   for (const [i, r] of (rows as Measured[]).entries()) {
@@ -79,3 +87,4 @@ test('label spans sit within 1 px of the SVG snapshot text', async ({ page }) =>
   }
   expect(errors, errors.join('\n')).toEqual([]);
 });
+}
