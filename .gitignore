@@ -15,3 +15,4 @@ packages/conformance/wasm/
 *.snap.new
 *.pending-snap
 *.snap.new.*
+packages/conformance/test-results/

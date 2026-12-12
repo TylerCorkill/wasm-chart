@@ -9,8 +9,12 @@ pub use insta as __insta;
 /// `cargo insta review`.
 #[macro_export]
 macro_rules! assert_svg_snapshot {
-    ($name:expr, $scene:expr) => {{
-        let svg = $crate::render_svg($scene, &$crate::SvgOptions::default());
+    ($name:expr, $scene:expr) => {
+        $crate::assert_svg_snapshot!($name, $scene, &$crate::SvgOptions::default())
+    };
+    // Same, with explicit `&SvgOptions` (conformance snapshots omit text).
+    ($name:expr, $scene:expr, $options:expr) => {{
+        let svg = $crate::render_svg($scene, $options);
         let mut settings = $crate::testing::__insta::Settings::clone_current();
         settings.set_snapshot_path(concat!(
             env!("CARGO_MANIFEST_DIR"),

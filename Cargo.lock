@@ -1273,6 +1273,7 @@ version = "0.0.0"
 dependencies = [
  "insta",
  "js-sys",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasmchart-core",
