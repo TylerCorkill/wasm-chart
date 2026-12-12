@@ -91,3 +91,11 @@ export type {
   SeriesSpec,
   ThemeName,
 } from '@wasmchart/api';
+
+export type {
+  ChartItem,
+  ChartLeaveEvent,
+  ChartPointerEvent,
+  HistogramBin,
+  LineDatum,
+} from '@wasmchart/api';

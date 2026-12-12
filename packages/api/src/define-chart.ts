@@ -30,6 +30,12 @@ export interface WasmHandle {
   backend?(): string;
   /** The built chart as an SVG document. */
   to_svg(): string;
+  /** What the pointer at (`x`, `y`), canvas-relative CSS px, is over: `null` for nothing (WART-38). */
+  hit_test(x: number, y: number): unknown;
+  /** An x value as a tooltip shows it. */
+  format_x(v: number): string;
+  /** A y value as a tooltip shows it. */
+  format_y(v: number): string;
   free(): void;
 }
 

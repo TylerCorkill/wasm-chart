@@ -28,6 +28,9 @@ export type BinsSpec = { method: BinMethod } | { count: number } | { width: numb
 export interface Chart<S extends ChartSpec = ChartSpec> {
     readonly backend: Backend | null;
     destroy(): void;
+    on(event: 'hover' | 'click', fn: (e: ChartPointerEvent) => void): () => void;
+    // (undocumented)
+    on(event: 'leave', fn: (e: ChartLeaveEvent) => void): () => void;
     setData(seriesId: string, columns: DataInput): void;
     toSVG(): string;
     update(partial: DeepPartial<S>): void;
@@ -45,6 +48,38 @@ export interface ChartDef<T extends string = string> {
     readonly marker: `wasmchart:chart:${T}`;
     // (undocumented)
     readonly type: T;
+}
+
+// @public
+export interface ChartItem {
+    // (undocumented)
+    datum: LineDatum | HistogramBin;
+    index: number;
+    point: {
+        x: number;
+        y: number;
+    };
+    series: string | null;
+}
+
+// @public
+export interface ChartLeaveEvent {
+    nativeEvent: PointerEvent | null;
+    // (undocumented)
+    type: 'leave';
+}
+
+// @public
+export interface ChartPointerEvent extends ChartItem {
+    items: ChartItem[];
+    // (undocumented)
+    nativeEvent: PointerEvent;
+    pointer: {
+        x: number;
+        y: number;
+    };
+    // (undocumented)
+    type: 'hover' | 'click';
 }
 
 // @public
@@ -96,6 +131,14 @@ export function defineChart<T extends string>(type: T, getBuild: (wasm: WasmExpo
 export const histogram: ChartDef<"histogram">;
 
 // @public
+export interface HistogramBin {
+    count: number;
+    value: number;
+    x0: number;
+    x1: number;
+}
+
+// @public
 export interface HistogramSpec extends CommonSpec {
     bins?: BinsSpec;
     data: DataInput;
@@ -120,6 +163,13 @@ export function isSupported(): Promise<boolean>;
 
 // @public
 export const line: ChartDef<"line">;
+
+// @public
+export interface LineDatum {
+    x: number | Date;
+    // (undocumented)
+    y: number;
+}
 
 // @public
 export interface LineSpec extends CommonSpec {

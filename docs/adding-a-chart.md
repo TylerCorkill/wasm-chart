@@ -18,7 +18,8 @@ The recipe from the architecture plan ("After the MVP · Recipe for each new cha
    - `defineChart` puts the marker on the chart object, but the **module must contain the literal** `'wasmchart:chart:<name>'` (X4). The build-time trimming finds used charts by scanning the app's bundles for that text, and a bundler does not fold a template such as `` `wasmchart:chart:${type}` ``. `defineChart` throws when `marker` is not `wasmchart:chart:<type>`.
    - The module must stay **side-effect free**: only the `defineChart` call with `/*#__PURE__*/`, no registration and no other top-level work. Then a chart nobody imports is tree-shaken together with its marker, and the trimming removes its `_build` export.
 4. **Rebuild:** the TS types regenerate (`pnpm gen:types`, commit the result).
-5. **Playground, snapshots and conformance:** add a playground example, SVG snapshots and conformance cases (`packages/conformance/cases/`); they run on both packages.
-6. **Trimming check:** `packages/trim/tests/find-used-charts.test.ts` bundles the chart modules with `esbuild --minify`; add the new chart to it, and the size measurement (`packages/trim/README.md`) if the chart is large.
+5. **Hover (optional):** implement `ChartKind::hit(spec, derived, ctx, pt)` to make the chart report `hover`/`click` and show the tooltip; return a `HitResult` (the line and histogram rules are in `charts/line.rs` and `charts/histogram.rs`). Charts without it have no events.
+6. **Playground, snapshots and conformance:** add a playground example, SVG snapshots and conformance cases (`packages/conformance/cases/`); they run on both packages.
+7. **Trimming check:** `packages/trim/tests/find-used-charts.test.ts` bundles the chart modules with `esbuild --minify`; add the new chart to it, and the size measurement (`packages/trim/README.md`) if the chart is large.
 
 Details of the trimming: `packages/trim/README.md`.

@@ -4,11 +4,13 @@
 
 use std::ops::Range;
 
+use super::hit::{HitCtx, HitResult, LineHit, LineItem, css_color};
 use super::{
     AxesOptions, AxisOptions, ChartError, ChartKind, ChartWarning, Domains, Legend, MarkCtx,
     Transformed, line_style,
 };
 use crate::data::{Column, DataSet};
+use crate::scale::ContinuousScale;
 use crate::scene::{Cap, Curve, HitRef, Join, Mark, PointStyle, Pt, Stroke};
 use crate::spec::{CommonSpec, CurveKind, LineSpec, ScaleKind};
 use crate::theme::Theme;
@@ -133,6 +135,74 @@ impl ChartKind for Line {
         }
         marks
     }
+
+    /// Nearest x across series (ties: the lower x), then one item per series at exactly that x.
+    fn hit(spec: &LineSpec, d: &LineDerived, cx: &HitCtx, p: Pt) -> Option<HitResult> {
+        let (px, py) = (f64::from(p.x), f64::from(p.y));
+        let mut best: Option<(f64, f64)> = None;
+        for s in &d.series {
+            if let Some(xv) = nearest_x(s, cx.x, px) {
+                let dist = (cx.x.map(xv) - px).abs();
+                if best.is_none_or(|(bd, bx)| dist < bd || (dist == bd && xv < bx)) {
+                    best = Some((dist, xv));
+                }
+            }
+        }
+        let (_, xv) = best?;
+        let mut items = Vec::new();
+        for (k, s) in d.series.iter().enumerate() {
+            let Some(i) = first_at(s, xv) else { continue };
+            items.push(LineItem {
+                series_index: k as u32,
+                index: s.source_index.as_ref().map_or(i as u32, |m| m[i]),
+                x: s.x[i],
+                y: s.y[i],
+                px: cx.x.map(s.x[i]),
+                py: cx.y.map(s.y[i]),
+                color: css_color(line_style::series_color(&spec.series[k], k, cx.theme)),
+            });
+        }
+        let mut primary = 0;
+        for (k, it) in items.iter().enumerate() {
+            if (it.py - py).abs() < (items[primary].py - py).abs() {
+                primary = k;
+            }
+        }
+        Some(HitResult::Line(LineHit {
+            primary: primary as u32,
+            x_is_time: d.x_scale == ScaleKind::Time,
+            items,
+        }))
+    }
+}
+
+/// The x of the drawn point of `s` nearest to pixel `px` (ties: the lower x).
+pub(super) fn nearest_x(s: &SeriesLine, scale: &dyn ContinuousScale, px: f64) -> Option<f64> {
+    let t = scale.invert(px);
+    let r = s.runs.partition_point(|run| s.x[run.end - 1] < t);
+    let next = s.runs.get(r).map(|run| {
+        let at = s.x[run.clone()].partition_point(|&x| x < t);
+        run.start + at
+    });
+    let prev = match next {
+        Some(j) if j > s.runs[r].start => Some(j - 1),
+        _ => r.checked_sub(1).map(|q| s.runs[q].end - 1),
+    };
+    let dist = |i: usize| (scale.map(s.x[i]) - px).abs();
+    match (prev, next) {
+        (Some(a), Some(b)) => Some(s.x[if dist(b) < dist(a) { b } else { a }]),
+        (Some(i), None) | (None, Some(i)) => Some(s.x[i]),
+        (None, None) => None,
+    }
+}
+
+/// The first drawn point of `s` whose x is exactly `xv`: in sorted order, so among equal x the
+/// lowest source index.
+fn first_at(s: &SeriesLine, xv: f64) -> Option<usize> {
+    let r = s.runs.partition_point(|run| s.x[run.end - 1] < xv);
+    let run = s.runs.get(r)?;
+    let j = run.start + s.x[run.clone()].partition_point(|&x| x < xv);
+    (s.x[j] == xv).then_some(j)
 }
 
 /// What `transform` computes; `series[i]` lines up with `spec.series[i]`.

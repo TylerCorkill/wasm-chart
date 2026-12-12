@@ -124,6 +124,22 @@ impl<Z: TimeZone + Clone> ContinuousScale for TimeScale<Z> {
             .collect()
     }
 
+    /// A tick's own label when `v` is a tick; else `v` in the format of the finest tick label.
+    fn format_value(&self, v: f64, count: usize) -> String {
+        let ticks = self.ticks(count);
+        if let Some(t) = ticks.iter().find(|t| t.value == v) {
+            return t.label.clone();
+        }
+        match ticks
+            .iter()
+            .map(|t| format::tick_level(&self.zone, t.value))
+            .min()
+        {
+            Some(level) => format::format_at(&self.zone, v, level),
+            None => format::format_tick(&self.zone, v),
+        }
+    }
+
     fn nice(&self, count: usize) -> Self {
         let (lo, hi) = self.bounds();
         let reversed = self.domain[1] < self.domain[0];

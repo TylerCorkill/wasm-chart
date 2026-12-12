@@ -5,6 +5,7 @@ import { ingest, type DataSetHandle, type GlueExports } from './data/ingest';
 import { planSlots } from './data/slots';
 import type { ChartDef, WasmExports, WasmHandle } from './define-chart';
 import { ChartSpecError } from './errors';
+import { createEvents, type ChartLeaveEvent, type ChartPointerEvent } from './events';
 import type { ChartSpec } from './generated/spec';
 import { hooks } from './hooks';
 import type { Loader } from './loader';
@@ -57,6 +58,24 @@ export interface Chart<S extends ChartSpec = ChartSpec> {
    * GPU could not be acquired.
    */
   readonly backend: Backend | null;
+  /**
+   * Subscribes to pointer events on the chart's plot area; returns the function that unsubscribes.
+   *
+   * - `hover`: the item under the pointer changed. It fires again only when the primary item
+   *   (series and index) changes, not while the pointer moves within it. Hit-testing runs at most
+   *   once per animation frame.
+   * - `click`: a primary-button press and release on the plot area with less than 5 CSS px of
+   *   movement, when there is an item under the pointer. `hover` for the same item has fired
+   *   before it, also for a tap.
+   * - `leave`: the pointer left the plot area or the canvas, or was cancelled.
+   *
+   * Handlers can be added before the chart is drawn, stay through `update` and `setData` (which
+   * clear the hover state silently, so the next move gives a fresh `hover`) and are removed by
+   * `destroy`. An error thrown by a handler is reported with `console.error` and does not stop
+   * the others.
+   */
+  on(event: 'hover' | 'click', fn: (e: ChartPointerEvent) => void): () => void;
+  on(event: 'leave', fn: (e: ChartLeaveEvent) => void): () => void;
 }
 
 /** What draws a chart. */
@@ -182,6 +201,14 @@ export class ChartHandle {
     this.def = def;
     this.canvas = canvas;
 
+    const events = createEvents({
+      canvas: () => this.canvas,
+      spec: () => this.spec,
+      wasm: () => (this.built ? this.h : undefined),
+      disposers: this.disposers,
+      specDomHooks: this.specDomHooks,
+      canvasHooks: this.canvasHooks,
+    });
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     const internal = {
@@ -189,6 +216,7 @@ export class ChartHandle {
       disposers: this.disposers,
       specDomHooks: this.specDomHooks,
       canvasHooks: this.canvasHooks,
+      events,
     };
     const test = {
       counters: (): unknown => this.counters(),
@@ -199,6 +227,7 @@ export class ChartHandle {
       update: (partial) => this.update(partial),
       setData: (seriesId, columns) => this.setData(seriesId, columns),
       destroy: () => this.destroy(),
+      on: ((event: string, fn: (e: never) => void) => events.on(event, fn)) as Chart['on'],
       toSVG: () => this.toSVG(),
       get backend() {
         return self.backend();
