@@ -25,3 +25,7 @@ mod tests {
         assert!(!VERSION.is_empty());
     }
 }
+
+pub fn clippy_len_zero(v: &[u8]) -> bool {
+    v.len() == 0
+}
