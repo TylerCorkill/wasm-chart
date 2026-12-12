@@ -1,0 +1,31 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 1rem;
+}
+fieldset {
+  display: flex;
+  gap: 1.5rem;
+  border: 1px solid #ccc;
+}
+label[for='spec'] {
+  display: block;
+  margin-top: 1rem;
+}
+#spec {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, monospace;
+}
+#spec-error {
+  color: #b00020;
+  min-height: 1.2em;
+}
+#status {
+  color: #555;
+}
+#chart {
+  width: 100%;
+  height: 400px;
+  outline: 1px solid #ddd;
+}
