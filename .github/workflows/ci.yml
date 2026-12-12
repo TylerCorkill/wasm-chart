@@ -61,6 +61,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm check:ssr
+      - name: Generated spec types are up to date (WART-12)
+        run: pnpm gen:types && git diff --exit-code packages/api/src/generated && test -z "$(git status --porcelain packages/api/src/generated)"
       - name: Size report
         run: |
           node scripts/size-report.mjs

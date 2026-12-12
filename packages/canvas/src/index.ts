@@ -44,3 +44,18 @@ export const createChart: (el: HTMLElement, spec: object) => Chart = /* @__PURE_
 });
 
 export { ChartSpecError, VERSION, type Chart, type ColumnInput, type DataInput, type InitOptions };
+
+export type {
+  AxisSpec,
+  BinMethod,
+  BinsSpec,
+  ChartSpec,
+  CommonSpec,
+  CurveKind,
+  HistogramSpec,
+  LineSpec,
+  Normalize,
+  ScaleKind,
+  SeriesSpec,
+  ThemeName,
+} from '@wasmchart/api';

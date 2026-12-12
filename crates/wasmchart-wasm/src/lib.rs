@@ -8,6 +8,8 @@ use wasm_bindgen::prelude::*;
 
 mod data;
 pub use data::{DataSetBuilder, DataSetHandle};
+mod spec;
+pub use spec::parse_spec;
 
 mod zone;
 #[cfg(feature = "fixtures")]
@@ -38,3 +40,8 @@ mod canvas;
 mod fixture_canvas;
 #[cfg(feature = "canvas")]
 pub use canvas::Handle;
+
+mod text;
+#[cfg(all(feature = "fixtures", target_arch = "wasm32"))]
+pub use text::fixture_text_width;
+pub use text::text_measure_invalidate;

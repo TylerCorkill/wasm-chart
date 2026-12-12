@@ -11,7 +11,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES = ['canvas', 'gpu'];
 const REQUIRED = ['index.js', 'index.d.ts', 'element.js', 'element.d.ts', 'auto.js', 'auto.d.ts'];
 const PRIVATE_NAME = '@wasmchart/api';
-const PUBLIC_EXPORTS = ['init', 'InitOptions', 'VERSION', 'createChart', 'Chart', 'ChartSpecError', 'DataInput', 'ColumnInput'];
+// The generated spec types (WART-12).
+const SPEC_TYPES = ['ChartSpec', 'LineSpec', 'HistogramSpec', 'CommonSpec', 'AxisSpec', 'SeriesSpec', 'BinsSpec', 'BinMethod', 'ScaleKind', 'CurveKind', 'Normalize', 'ThemeName'];
+const PUBLIC_EXPORTS = ['init', 'InitOptions', 'VERSION', 'createChart', 'Chart', 'ChartSpecError', 'DataInput', 'ColumnInput', ...SPEC_TYPES];
 const FORBIDDEN_IN_TYPES = ['createLoader', 'createChartFactory', PRIVATE_NAME];
 
 function walk(dir) {
