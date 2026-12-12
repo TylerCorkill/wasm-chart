@@ -121,9 +121,12 @@ async function main() {
   const y = walk(new Gen(42), n);
   const fn = kase === 'line-10k-first' ? glue.fixture_bench_line_first_draw : glue.fixture_bench_line_redraw;
 
+  // `?warmup=&runs=` override the 3 + 20 (CI's software GPU cannot do 23 runs of 1M points).
+  const warmup = Number(q.get('warmup') ?? WARMUP);
+  const total = warmup + Number(q.get('runs') ?? RUNS);
   const runs: number[] = [];
-  for (let i = 0; i < WARMUP + RUNS; i++) {
-    status.textContent = `${kase} ${pkg} ${resolvedBackend} dpr${dpr}: run ${i + 1}/${WARMUP + RUNS}`;
+  for (let i = 0; i < total; i++) {
+    status.textContent = `${kase} ${pkg} ${resolvedBackend} dpr${dpr}: run ${i + 1}/${total}`;
     // A fresh canvas per run; its backing store is sized by the export, not by the display.
     const canvas = document.createElement('canvas');
     canvas.style.width = `${CSS_W}px`;
@@ -131,7 +134,7 @@ async function main() {
     host.append(canvas);
     const ms = await fn(canvas, x, y, dpr);
     canvas.remove();
-    if (i >= WARMUP) runs.push(ms);
+    if (i >= warmup) runs.push(ms);
   }
 
   if (pkg === 'gpu' && backend === 'webgl2') adapterInfo = webgl2Renderer();

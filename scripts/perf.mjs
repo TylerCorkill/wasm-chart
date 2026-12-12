@@ -51,9 +51,10 @@ export function rowKey(row) {
   return `${what}:${renderer}:dpr${row.dpr}`;
 }
 
-function rowQuery(row) {
+function rowQuery(row, extra = {}) {
   const q = new URLSearchParams({ case: row.case, package: row.package, dpr: String(row.dpr) });
   if (row.backend) q.set('backend', row.backend);
+  for (const [k, v] of Object.entries(extra)) q.set(k, String(v));
   return q.toString();
 }
 
@@ -106,7 +107,9 @@ async function runCi(rows, write) {
           resolve();
         }),
       );
-      await tab.goto(`${page.url}/?${rowQuery(row)}`);
+      // CI's software GPU needs minutes for 23 runs of 1M points: 1 warm-up and 5 runs there.
+      const few = row.case === 'line-1m-redraw' ? { warmup: 1, runs: 5 } : {};
+      await tab.goto(`${page.url}/?${rowQuery(row, few)}`);
       const done = tab.waitForFunction(() => window.__perfResults || window.__perfError, null, { timeout: ROW_TIMEOUT_MS });
       done.catch(() => {}); // rejects when the tab closes first
       await Promise.race([done, failed]);
