@@ -169,7 +169,7 @@ impl From<HistogramRaw> for HistogramSpec {
     }
 }
 
-fn validate_bins(bins: &BinsSpec) -> Result<(), SpecError> {
+fn check_bins(bins: &BinsSpec) -> Result<(), SpecError> {
     match bins {
         BinsSpec::Method { .. } => {}
         BinsSpec::Count { count } => {
@@ -202,6 +202,23 @@ fn validate_bins(bins: &BinsSpec) -> Result<(), SpecError> {
     Ok(())
 }
 
+/// The most thresholds a histogram may have: 1,001 edges make the 1,000-bin maximum (P18).
+const MAX_THRESHOLDS: usize = 1001;
+
+/// The rule that belongs to the binning transform (WART-33): at most 1,001 thresholds. The value
+/// rules are in `check_bins`; this runs after them. Public so the benchmark fixture can call it.
+pub fn validate_bins(bins: &BinsSpec) -> Result<(), SpecError> {
+    if let BinsSpec::Thresholds { thresholds } = bins
+        && thresholds.len() > MAX_THRESHOLDS
+    {
+        return Err(SpecError::new(
+            "bins.thresholds",
+            "must have at most 1001 values",
+        ));
+    }
+    Ok(())
+}
+
 impl Validate for HistogramSpec {
     const TOP_LEVEL_KEYS: &'static [&'static str] = &[
         "type",
@@ -219,7 +236,7 @@ impl Validate for HistogramSpec {
         let ds = dataset(data, &self.data, "data")?;
         numeric_column(ds, "data", "values")?;
         if let Some(bins) = &self.bins {
-            validate_bins(bins)?;
+            check_bins(bins)?;
         }
         if let Some(x) = &self.x {
             if x.normalize.is_some() {
@@ -240,6 +257,59 @@ impl Validate for HistogramSpec {
                 "histograms support only \"linear\"",
             ));
         }
+        if let Some(bins) = &self.bins {
+            validate_bins(bins)?;
+        }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod threshold_cap_tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::data::Column;
+    use crate::spec::parse_value;
+    use crate::transform::bin;
+
+    fn parse(thresholds: Vec<f64>) -> Result<HistogramSpec, String> {
+        let data = DataSet::from_columns(
+            "data",
+            vec![("values".to_string(), Column::F64(vec![0.5, 100.0]))],
+        )
+        .unwrap();
+        let spec = json!({
+            "type": "histogram", "data": { "$data": 0 }, "bins": { "thresholds": thresholds }
+        });
+        parse_value(spec, &[data]).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn more_than_1001_thresholds_are_rejected() {
+        let t: Vec<f64> = (0..1002).map(f64::from).collect();
+        assert_eq!(
+            parse(t).unwrap_err(),
+            "bins.thresholds: must have at most 1001 values"
+        );
+    }
+
+    #[test]
+    fn exactly_1001_thresholds_give_1000_bins_without_a_warning() {
+        let t: Vec<f64> = (0..1001).map(f64::from).collect();
+        let spec = parse(t).unwrap();
+        let b = bin(&[0.5, 999.5], spec.bins.as_ref());
+        assert_eq!(b.counts.len(), 1000);
+        assert_eq!(b.total, 2);
+        assert!(b.warnings.is_empty());
+    }
+
+    #[test]
+    fn wart_12_errors_win_over_the_cap() {
+        let t: Vec<f64> = (0..1002).map(|k| f64::from(1002 - k)).collect();
+        assert_eq!(
+            parse(t).unwrap_err(),
+            "bins.thresholds: must be finite and strictly increasing"
+        );
     }
 }

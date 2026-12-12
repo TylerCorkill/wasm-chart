@@ -7,3 +7,6 @@ Rust-emitted codes are constants in `crates/wasmchart-core/src/warnings.rs`.
 | Code | Message | When | Added by |
 | --- | --- | --- | --- |
 | W000 | test warning | Dummy chart with warn: true (tests only) | WART-28 |
+| W020 | `<k> non-finite values dropped` | A histogram's `values` hold NaN, Infinity or null | WART-33 |
+| W021 | `<k> values outside the thresholds dropped` | Histogram values lie outside the first and last `bins.thresholds` | WART-33 |
+| W022 | `<n> bins requested, clamped to 1000` | `bins.count`, a rule or `bins.width` asks for more than 1000 bins | WART-33 |
