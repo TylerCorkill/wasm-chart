@@ -165,6 +165,19 @@ impl Handle {
         self.dpr = dpr;
     }
 
+    /// Sets a new CSS size and device pixel ratio on a built chart and lays it out again
+    /// (stages 6 and 7; the data and the transform are kept). Does not draw: `render` does,
+    /// and sizes the backing store from these values. Not validated, like `set_size`.
+    pub fn resize(&mut self, css_w: f32, css_h: f32, dpr: f32) {
+        self.size = Size { w: css_w, h: css_h };
+        self.dpr = dpr;
+        if let Some(built) = self.built.as_mut() {
+            with_measure(|measure| built.relayout(self.size, measure));
+            bump(Counter::Layout);
+            bump(Counter::Marks);
+        }
+    }
+
     /// Takes the datasets, replacing any set before. The chart keeps its own copies so a later
     /// build can use them again.
     pub fn set_datasets(&mut self, sets: Vec<DataSetHandle>) {

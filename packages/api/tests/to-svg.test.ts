@@ -33,6 +33,7 @@ function loaderOf(load: () => Promise<Glue>): Loader<Glue> {
 function handleOf(over: Partial<WasmHandle> = {}): WasmHandle {
   return {
     set_size: () => undefined,
+    resize: () => undefined,
     set_datasets: () => undefined,
     replace_dataset: () => undefined,
     release_dataset: () => undefined,

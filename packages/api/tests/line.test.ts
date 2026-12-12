@@ -14,6 +14,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 const handle: WasmHandle = {
   set_size: () => undefined,
+  resize: () => undefined,
   set_datasets: () => undefined,
   warnings: () => [],
   render: () => undefined,

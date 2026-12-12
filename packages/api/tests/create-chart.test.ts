@@ -38,6 +38,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 function fakeHandle(calls: string[] = []): WasmHandle {
   return {
     set_size: vi.fn(() => void calls.push('set_size')),
+    resize: () => undefined,
     set_datasets: vi.fn(() => void calls.push('set_datasets')),
     warnings: vi.fn(() => {
       calls.push('warnings');
@@ -88,7 +89,7 @@ describe('createChart', () => {
     expect(makeHandle).toHaveBeenCalledTimes(1);
   });
 
-  test('canvas style and backing size from client size × devicePixelRatio', () => {
+  test('canvas style fills the container; TS sets no backing size (the renderer does)', () => {
     vi.stubGlobal('devicePixelRatio', 1.5);
     const createChart = createChartFactory({ loader: fakeLoader(async () => fakeGlue), makeHandle: () => fakeHandle() });
     const el = sizedDiv(301, 201);
@@ -99,8 +100,8 @@ describe('createChart', () => {
     expect(canvas.style.display).toBe('block');
     expect(canvas.style.width).toBe('100%');
     expect(canvas.style.height).toBe('100%');
-    expect(canvas.width).toBe(Math.round(301 * 1.5));
-    expect(canvas.height).toBe(Math.round(201 * 1.5));
+    expect(canvas.width).toBe(300);
+    expect(canvas.height).toBe(150);
   });
 
   test('non-zero size: the hook gets the glue and the canvas, then size, datasets, build, warnings, render', async () => {
@@ -133,9 +134,6 @@ describe('createChart', () => {
     expect(() => createChart(el, SPEC)).not.toThrow();
     await flush();
 
-    const canvas = el.querySelector('canvas')!;
-    expect(canvas.width).toBe(0);
-    expect(canvas.height).toBe(0);
     expect(loader.load).toHaveBeenCalledTimes(1);
     expect(handle.set_size).toHaveBeenCalledWith(0, 0, expect.any(Number));
     expect(build).not.toHaveBeenCalled();

@@ -14,3 +14,4 @@ Rust-emitted codes are constants in `crates/wasmchart-core/src/warnings.rs`.
 | W040 | `init({ gpu }) is ignored by @wasmchart/canvas` | `@wasmchart/canvas`'s `init` gets any `gpu` value, even `{}`; printed once per page (JS only) | WART-39 |
 | W041 | `init({ gpu }) must be called before the first chart` | `@wasmchart/gpu`'s `init({ gpu })` runs after the first chart acquired its device; the value is ignored, once per page (JS only) | WART-39 |
 | W050 | `GPU lost and could not be recovered` | GPU device or context lost and 3 recovery attempts failed (once per page) | WART-40 |
+| W090 | `chart is <w>×<h> CSS px; device pixel ratio lowered from <dpr> to <eff> to stay under 8192 px per side` | A chart's container is so large that its backing store would exceed 8192 device px on a side; printed once per chart and size (JS only) | WART-37 |
