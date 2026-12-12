@@ -1,0 +1,354 @@
+{
+  "size": {
+    "w": 340,
+    "h": 360
+  },
+  "background": {
+    "r": 255,
+    "g": 255,
+    "b": 255,
+    "a": 255
+  },
+  "marks": [
+    {
+      "kind": "rect",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "w": 60,
+        "h": 40
+      },
+      "fill": {
+        "color": {
+          "r": 0,
+          "g": 114,
+          "b": 178,
+          "a": 255
+        }
+      },
+      "hit": {
+        "series": 0,
+        "index": 0
+      }
+    },
+    {
+      "kind": "rect",
+      "rect": {
+        "x": 100,
+        "y": 20,
+        "w": 60,
+        "h": 40
+      },
+      "fill": {
+        "color": {
+          "r": 230,
+          "g": 159,
+          "b": 0,
+          "a": 128
+        }
+      },
+      "hit": null
+    },
+    {
+      "kind": "path",
+      "pts": [
+        {
+          "x": 20,
+          "y": 140
+        },
+        {
+          "x": 60,
+          "y": 80
+        },
+        {
+          "x": 100,
+          "y": 140
+        }
+      ],
+      "curve": "linear",
+      "stroke": {
+        "color": {
+          "r": 213,
+          "g": 94,
+          "b": 0,
+          "a": 255
+        },
+        "width": 8,
+        "dash": null,
+        "join": "miter",
+        "cap": "butt",
+        "snap": false
+      },
+      "hit": {
+        "series": 1,
+        "index": 0
+      }
+    },
+    {
+      "kind": "path",
+      "pts": [
+        {
+          "x": 120,
+          "y": 140
+        },
+        {
+          "x": 160,
+          "y": 80
+        },
+        {
+          "x": 200,
+          "y": 140
+        }
+      ],
+      "curve": "linear",
+      "stroke": {
+        "color": {
+          "r": 213,
+          "g": 94,
+          "b": 0,
+          "a": 255
+        },
+        "width": 8,
+        "dash": null,
+        "join": "round",
+        "cap": "round",
+        "snap": false
+      },
+      "hit": {
+        "series": 1,
+        "index": 3
+      }
+    },
+    {
+      "kind": "path",
+      "pts": [
+        {
+          "x": 220,
+          "y": 140
+        },
+        {
+          "x": 260,
+          "y": 80
+        },
+        {
+          "x": 300,
+          "y": 140
+        }
+      ],
+      "curve": "linear",
+      "stroke": {
+        "color": {
+          "r": 213,
+          "g": 94,
+          "b": 0,
+          "a": 255
+        },
+        "width": 8,
+        "dash": null,
+        "join": "bevel",
+        "cap": "square",
+        "snap": false
+      },
+      "hit": {
+        "series": 1,
+        "index": 6
+      }
+    },
+    {
+      "kind": "path",
+      "pts": [
+        {
+          "x": 20,
+          "y": 170
+        },
+        {
+          "x": 120,
+          "y": 190
+        },
+        {
+          "x": 220,
+          "y": 160
+        },
+        {
+          "x": 320,
+          "y": 200
+        }
+      ],
+      "curve": "linear",
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 158,
+          "b": 115,
+          "a": 200
+        },
+        "width": 2,
+        "dash": {
+          "pattern": [
+            6,
+            3
+          ],
+          "offset": 2
+        },
+        "join": "miter",
+        "cap": "butt",
+        "snap": false
+      },
+      "hit": null
+    },
+    {
+      "kind": "line",
+      "a": {
+        "x": 20,
+        "y": 220
+      },
+      "b": {
+        "x": 320,
+        "y": 220
+      },
+      "stroke": {
+        "color": {
+          "r": 140,
+          "g": 149,
+          "b": 159,
+          "a": 255
+        },
+        "width": 1,
+        "dash": null,
+        "join": "miter",
+        "cap": "butt",
+        "snap": true
+      }
+    },
+    {
+      "kind": "line",
+      "a": {
+        "x": 20,
+        "y": 230
+      },
+      "b": {
+        "x": 320,
+        "y": 260
+      },
+      "stroke": {
+        "color": {
+          "r": 86,
+          "g": 180,
+          "b": 233,
+          "a": 255
+        },
+        "width": 2,
+        "dash": null,
+        "join": "miter",
+        "cap": "round",
+        "snap": false
+      }
+    },
+    {
+      "kind": "point",
+      "at": {
+        "x": 40,
+        "y": 300
+      },
+      "radius": 6,
+      "style": {
+        "fill": {
+          "r": 204,
+          "g": 121,
+          "b": 167,
+          "a": 255
+        },
+        "stroke": null
+      },
+      "hit": {
+        "series": 2,
+        "index": 0
+      }
+    },
+    {
+      "kind": "point",
+      "at": {
+        "x": 80,
+        "y": 300
+      },
+      "radius": 6,
+      "style": {
+        "fill": {
+          "r": 240,
+          "g": 228,
+          "b": 66,
+          "a": 180
+        },
+        "stroke": {
+          "color": {
+            "r": 31,
+            "g": 35,
+            "b": 40,
+            "a": 255
+          },
+          "width": 1.5,
+          "dash": null,
+          "join": "miter",
+          "cap": "butt",
+          "snap": false
+        }
+      },
+      "hit": {
+        "series": 2,
+        "index": 1
+      }
+    },
+    {
+      "kind": "text",
+      "at": {
+        "x": 20,
+        "y": 340
+      },
+      "text": "a <&> b",
+      "font": {
+        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+        "size": 12,
+        "weight": 400,
+        "italic": false
+      },
+      "anchor": {
+        "h": "start",
+        "v": "middle"
+      },
+      "color": {
+        "r": 31,
+        "g": 35,
+        "b": 40,
+        "a": 255
+      },
+      "rotateDeg": 0,
+      "role": "legend"
+    },
+    {
+      "kind": "text",
+      "at": {
+        "x": 300,
+        "y": 330
+      },
+      "text": "Rotated 30",
+      "font": {
+        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+        "size": 14,
+        "weight": 600,
+        "italic": true
+      },
+      "anchor": {
+        "h": "middle",
+        "v": "top"
+      },
+      "color": {
+        "r": 89,
+        "g": 99,
+        "b": 110,
+        "a": 200
+      },
+      "rotateDeg": 30,
+      "role": "other"
+    }
+  ]
+}
