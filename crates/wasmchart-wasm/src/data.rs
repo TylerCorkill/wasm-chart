@@ -101,7 +101,7 @@ fn join_path(path: &str, name: &str) -> String {
 }
 
 /// `{ path, message }` as a plain JS object.
-fn error_object(e: &SpecError) -> JsValue {
+pub(crate) fn error_object(e: &SpecError) -> JsValue {
     let obj = js_sys::Object::new();
     // Setting a property on a fresh plain object cannot fail.
     let _ = js_sys::Reflect::set(&obj, &"path".into(), &e.path.as_str().into());

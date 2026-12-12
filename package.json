@@ -9,6 +9,7 @@
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
     "build:wasm:test": "node scripts/build-wasm-test.mjs",
+    "gen:types": "node scripts/gen-spec-types.mjs",
     "build": "pnpm build:wasm && pnpm --filter \"./packages/*\" -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run --passWithNoTests",

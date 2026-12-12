@@ -8,6 +8,8 @@ use wasm_bindgen::prelude::*;
 
 mod data;
 pub use data::{DataSetBuilder, DataSetHandle};
+mod spec;
+pub use spec::parse_spec;
 
 /// Version of the wasm engine (placeholder export so every build has one real export).
 #[wasm_bindgen]
