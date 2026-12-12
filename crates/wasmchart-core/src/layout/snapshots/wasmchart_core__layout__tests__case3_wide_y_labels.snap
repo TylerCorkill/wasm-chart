@@ -1,0 +1,28 @@
+---
+source: crates/wasmchart-core/src/layout/mod.rs
+expression: l
+---
+plot:
+  x: 77.38
+  y: 38
+  w: 206.62
+  h: 126
+title:
+  x: 77.38
+  y: 16
+  w: 206.62
+  h: 14
+x_axis:
+  x: 77.38
+  y: 164
+  w: 206.62
+  h: 20
+y_axis:
+  x: 16
+  y: 38
+  w: 61.38
+  h: 126
+x_title: ~
+y_title: ~
+legend: ~
+legend_items: []
