@@ -1,3 +1,4 @@
+import { labelCanvas } from './a11y';
 import type { WasmHandle } from './define-chart';
 import type { ChartSpec } from './generated/spec';
 import { ChartHandle, chartDefOf, makeCanvas, type Chart, type HandleConfig } from './handle';
@@ -36,6 +37,7 @@ export function createChartFactory<E extends Glue>(cfg: {
     const cssW = el.clientWidth;
     const cssH = el.clientHeight;
     const canvas = makeCanvas(el.ownerDocument, cssW, cssH, dpr);
+    labelCanvas(canvas, spec);
     el.appendChild(canvas);
 
     const handle = new ChartHandle(cfg as unknown as HandleConfig, spec, def, canvas, {
@@ -43,6 +45,13 @@ export function createChartFactory<E extends Glue>(cfg: {
       cssH,
       dpr,
     });
+    // Keep the accessible name current: after every successful update/setData, and on the new
+    // canvas after a type change (WART-41).
+    let current = canvas;
+    handle.canvasHooks.push((created) => {
+      current = created;
+    });
+    handle.specDomHooks.push((next) => labelCanvas(current, next));
     handle.start();
     return handle.chart;
   };
