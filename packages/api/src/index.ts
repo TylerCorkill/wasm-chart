@@ -3,7 +3,9 @@ export const VERSION = '0.0.0';
 
 export { createLoader, type Glue, type InitOptions, type Loader } from './loader';
 export { createChartFactory, type MakeHandle } from './create-chart';
-export type { Chart, DeepPartial } from './handle';
+export type { Backend, Chart, DeepPartial } from './handle';
+export { createInit, isSupported, probeCanvas2d, probeWebGl2, probeWebGpuAdapter } from './support';
+export { registerHooks, type Hooks } from './hooks';
 export type {
   ChartItem,
   ChartLeaveEvent,
@@ -21,7 +23,7 @@ export {
 export { getChart, register } from './registry';
 export { histogram } from './charts/histogram';
 export { line } from './charts/line';
-export { setWarningsEnabled, warn, type WarningEntry } from './warn';
+export { setWarningsEnabled, warn, warnPage, type WarningEntry } from './warn';
 export { ChartSpecError } from './errors';
 export {
   extractData,

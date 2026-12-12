@@ -9,7 +9,8 @@
   "fixed": [
     [
       "@wasmchart/canvas",
-      "@wasmchart/gpu"
+      "@wasmchart/gpu",
+      "@wasmchart/cli"
     ]
   ],
   "linked": [],

@@ -5,18 +5,22 @@ import {
   createLoader,
   defineChart,
   histogram,
+  isSupported,
   line,
   register,
+  registerHooks,
   VERSION,
+  type Backend,
   type Chart,
   type ChartDef,
   type ChartSpec,
   type ColumnInput,
   type DataInput,
   type DeepPartial,
+  type InitOptions,
   type MakeHandle,
 } from '@wasmchart/api';
-import { wrapGpuInit, type InitOptions } from './gpu-init';
+import { wrapGpuInit } from './gpu-init';
 
 const loader = /* @__PURE__ */ wrapGpuInit(
   /* @__PURE__ */ createLoader({
@@ -25,11 +29,16 @@ const loader = /* @__PURE__ */ wrapGpuInit(
   }),
 );
 
+// What the shared code needs from this package (internal): the page's device was acquired, and
+// what `isSupported()` probes. `init({ gpu })` is `loader.initGpu`, used by `init` below.
+registerHooks({ onAcquired: loader.markAcquired, probe: loader.probe, initGpu: loader.initGpu });
+
 /**
  * Loads the engine ahead of the first chart. Optional: charts load it on demand.
  * Pass `{ wasm }` to load the `.wasm` from somewhere other than next to this package, and
- * `{ gpu: { backend } }` to choose WebGPU or WebGL2; both must come before the first chart or
- * `init()` call.
+ * `{ gpu: { backend } }` to choose WebGPU or WebGL2. Both must come before the first chart:
+ * a later `gpu` is ignored with warning W041. Forcing `'webgpu'` rejects when the browser has
+ * no WebGPU adapter. `{ warnings: false }` turns the SDK's warnings off.
  */
 export const init: (options?: InitOptions) => Promise<void> = loader.init;
 
@@ -64,9 +73,11 @@ export {
   ChartSpecError,
   defineChart,
   histogram,
+  isSupported,
   line,
   register,
   VERSION,
+  type Backend,
   type Chart,
   type ChartDef,
   type ColumnInput,

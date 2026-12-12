@@ -5,7 +5,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: '.',
   testMatch: ['tests/browser/**/*.spec.ts', 'packages/*/tests/**/*.spec.ts', 'examples/**/tests/**/*.spec.ts'],
-  testIgnore: ['**/node_modules/**'],
+  // The Turbopack spec of @wasmchart/cli runs a Next.js build; only the `cli-turbopack` CI job enables it (WART-47).
+  testIgnore: ['**/node_modules/**', ...(process.env.WASMCHART_TURBOPACK === '1' ? [] : ['**/packages/cli/tests/turbopack.spec.ts'])],
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: { trace: 'retain-on-failure' },
@@ -56,5 +57,17 @@ export default defineConfig({
       url: 'http://localhost:4174',
       reuseExistingServer: !process.env.CI,
     },
+    ...(process.env.WASMCHART_TURBOPACK === '1'
+      ? [
+          {
+            // The trimmed Turbopack build of @wasmchart/cli's fixture (WART-47). Run `pnpm build` first.
+            command:
+              'node packages/cli/tests/prepare-turbopack.mjs && pnpm --dir packages/cli/tests/.tmp/next-turbopack-line-only exec next start -p 3056',
+            url: 'http://localhost:3056',
+            reuseExistingServer: !process.env.CI,
+            timeout: 300_000,
+          },
+        ]
+      : []),
   ],
 });
