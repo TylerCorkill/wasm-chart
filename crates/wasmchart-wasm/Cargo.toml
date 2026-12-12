@@ -11,7 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 default = []
-canvas = ["wasmchart-render/canvas", "wasmchart-render/svg"]
+canvas = ["wasmchart-render/canvas", "wasmchart-render/svg", "dep:web-sys"]
 gpu = ["wasmchart-render/wgpu", "wasmchart-render/svg", "dep:web-sys", "dep:wasm-bindgen-futures"]
 
 [dependencies]
@@ -21,6 +21,7 @@ wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = { version = "=0.4.80", optional = true }
 web-sys = { version = "=0.3.107", optional = true, features = [
   "HtmlCanvasElement",
+  "CanvasRenderingContext2d",
   "OffscreenCanvas",
   "ImageBitmap",
   "ImageBitmapRenderingContext",

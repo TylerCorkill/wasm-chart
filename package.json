@@ -24,6 +24,7 @@
     "@wasmchart/canvas": "workspace:*",
     "@wasmchart/gpu": "workspace:*",
     "binaryen": "132.0.0",
+    "happy-dom": "21.0.4",
     "tsup": "9.0.0",
     "typescript": "6.0.3",
     "vite": "8.4.1",

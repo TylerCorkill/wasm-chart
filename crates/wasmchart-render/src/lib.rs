@@ -6,3 +6,7 @@
 /// wgpu, re-exported so the boundary crate uses exactly the renderer's version.
 #[cfg(feature = "wgpu")]
 pub use wgpu;
+
+/// Canvas2D drawing.
+#[cfg(feature = "canvas")]
+pub mod canvas2d;

@@ -739,6 +739,7 @@ name = "wasmchart-render"
 version = "0.0.0"
 dependencies = [
  "wasmchart-core",
+ "web-sys",
  "wgpu",
 ]
 

@@ -1,5 +1,12 @@
 import * as glue from '../wasm/canvas.js';
-import { createLoader, VERSION, type InitOptions } from '@wasmchart/api';
+import {
+  createChartFactory,
+  createLoader,
+  VERSION,
+  type Chart,
+  type InitOptions,
+  type MakeRenderer,
+} from '@wasmchart/api';
 
 const loader = /* @__PURE__ */ createLoader({
   defaultWasmUrl: () => new URL('./canvas.wasm', import.meta.url),
@@ -12,4 +19,25 @@ const loader = /* @__PURE__ */ createLoader({
  * that must happen before the first chart or `init()` call.
  */
 export const init: (options?: InitOptions) => Promise<void> = loader.init;
-export { VERSION, type InitOptions };
+
+// Draws once. Nothing keeps the handle yet (update/destroy arrive in WART-36), so its
+// wasm memory is freed right away.
+const makeRenderer: MakeRenderer<typeof glue> = (wasm, canvas) => {
+  const handle = new wasm.Handle(canvas);
+  try {
+    handle.render();
+  } finally {
+    handle.free();
+  }
+};
+
+/**
+ * Creates a chart in `el`: appends a canvas sized to `el` and draws once the engine is
+ * loaded. Returns at once; load and draw errors are reported with `console.error`.
+ */
+export const createChart: (el: HTMLElement, spec: object) => Chart = /* @__PURE__ */ createChartFactory({
+  loader,
+  makeRenderer,
+});
+
+export { VERSION, type Chart, type InitOptions };

@@ -14,3 +14,8 @@ pub fn version() -> String {
 
 #[cfg(feature = "gpu")]
 mod spike_gpu;
+
+#[cfg(feature = "canvas")]
+mod canvas;
+#[cfg(feature = "canvas")]
+pub use canvas::Handle;
