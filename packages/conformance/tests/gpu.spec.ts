@@ -78,6 +78,14 @@ async function render(page: Page, json: string, w = 640, h = 400): Promise<{ bac
       canvas.style.height = `${h}px`;
       document.body.append(canvas);
       await glue.fixture_render_gpu(canvas, json, w, h, window.devicePixelRatio);
+      {
+        const probe = document.createElement('canvas');
+        probe.width = canvas.width;
+        probe.height = canvas.height;
+        const px = probe.getContext('2d')!;
+        px.drawImage(canvas, 0, 0);
+        console.error(`[probe] drawImage ${JSON.stringify([...px.getImageData(1, 1, 1, 1).data])}`);
+      }
       return { backing: [canvas.width, canvas.height], stats: glue.fixture_gpu_stats()! };
     },
     { json, w, h },

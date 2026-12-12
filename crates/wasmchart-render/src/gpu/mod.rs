@@ -121,8 +121,11 @@ mod renderer {
     /// job; `render` sets its backing store to `round(size * dpr)` on a change.
     pub struct GpuRenderer {
         canvas: HtmlCanvasElement,
-        // Kept alive: the surface borrows from the instance's context.
+        // Kept alive: dropping the adapter or instance lets the browser collect them, and a
+        // WebGPU device whose adapter is gone is lost ("A valid external Instance reference no
+        // longer exists" in Chromium), which draws nothing without any error.
         _instance: wgpu::Instance,
+        _adapter: wgpu::Adapter,
         device: wgpu::Device,
         queue: wgpu::Queue,
         surface: wgpu::Surface<'static>,
@@ -392,6 +395,7 @@ mod renderer {
                 canvas,
                 backend,
                 _instance: instance,
+                _adapter: adapter,
                 device,
                 queue,
                 surface,
