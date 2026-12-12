@@ -1,0 +1,12 @@
+{
+  "name": "wasmchart-bench-ts-vs-wasm",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "vite": "8.4.1"
+  }
+}
