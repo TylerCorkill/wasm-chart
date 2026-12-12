@@ -1,0 +1,48 @@
+import type { Glue } from './loader';
+
+/**
+ * The wasm-bindgen glue module of a package, as a chart sees it: `Glue` plus whatever exports
+ * the build has, among them one `<type>_build` per chart.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type WasmExports = Glue & Record<string, any>;
+
+/** The wasm-side chart handle (`Handle` in the glue). */
+export interface WasmHandle {
+  set_size(cssW: number, cssH: number, dpr: number): void;
+  /** Takes ownership of the datasets (from `ingest`). */
+  set_datasets(sets: { free(): void }[]): void;
+  warnings(): { code: string; path: string; message: string }[];
+  /** Throws when drawing fails. */
+  render(): void;
+  free(): void;
+}
+
+/** A chart's `<type>_build` export: builds the chart on `handle` from `spec`, or throws `{ path, message }`. */
+export type BuildFn = (handle: WasmHandle, spec: unknown) => void;
+
+/** A chart type, as `defineChart` returns it. */
+export interface ChartDef<T extends string = string> {
+  readonly type: T;
+  readonly getBuild: (wasm: WasmExports) => BuildFn;
+  readonly a11yName: string;
+  /** `wasmchart:chart:<type>`: the string the build-time trimming looks for (X4). */
+  readonly marker: `wasmchart:chart:${T}`;
+}
+
+/**
+ * Defines a chart type. `type` equals the prefix of the chart's `<type>_build` wasm export and
+ * `a11yName` is the chart's accessible name. Call it with a PURE annotation in a side-effect-free
+ * module, so a chart nobody imports is tree-shaken together with its marker.
+ */
+export function defineChart<T extends string>(
+  type: T,
+  getBuild: (wasm: WasmExports) => BuildFn,
+  options: { a11yName: string },
+): ChartDef<T> {
+  const a11yName = options?.a11yName;
+  if (typeof a11yName !== 'string' || a11yName.trim() === '') {
+    throw new TypeError('wasmchart: defineChart requires a11yName');
+  }
+  return Object.freeze({ type, getBuild, a11yName, marker: `wasmchart:chart:${type}` as const });
+}

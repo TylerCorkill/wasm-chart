@@ -20,6 +20,8 @@ serde-wasm-bindgen = { version = "=0.6.5", optional = true }
 [features]
 default = []
 # Derives TypeScript declarations (`Tsify`) on the spec types; enabled only by wasmchart-wasm.
+# Test-only chart (`charts::dummy`) for the registry and build tests; never in a release build (X15).
+fixtures = []
 ts = ["dep:tsify-next", "dep:wasm-bindgen", "dep:serde-wasm-bindgen"]
 
 # Local time zone for native builds only; the wasm build gets its zone from JS (D1).

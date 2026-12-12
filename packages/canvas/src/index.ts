@@ -1,14 +1,18 @@
 import * as glue from '../wasm/canvas.js';
 import {
-  createChartFactory,
   ChartSpecError,
+  createChartFactory,
   createLoader,
+  defineChart,
+  register,
   VERSION,
   type Chart,
+  type ChartDef,
+  type ChartSpec,
   type ColumnInput,
   type DataInput,
   type InitOptions,
-  type MakeRenderer,
+  type MakeHandle,
 } from '@wasmchart/api';
 
 const loader = /* @__PURE__ */ createLoader({
@@ -23,27 +27,31 @@ const loader = /* @__PURE__ */ createLoader({
  */
 export const init: (options?: InitOptions) => Promise<void> = loader.init;
 
-// Draws once. Nothing keeps the handle yet (update/destroy arrive in WART-36), so its
-// wasm memory is freed right away.
-const makeRenderer: MakeRenderer<typeof glue> = (wasm, canvas) => {
-  const handle = new wasm.Handle(canvas);
-  try {
-    handle.render();
-  } finally {
-    handle.free();
-  }
-};
+// The handle lives as long as its canvas; update/destroy arrive in WART-36.
+const makeHandle: MakeHandle<typeof glue> = (wasm, canvas) => new wasm.Handle(canvas);
 
 /**
  * Creates a chart in `el`: appends a canvas sized to `el` and draws once the engine is
- * loaded. Returns at once; load and draw errors are reported with `console.error`.
+ * loaded. The chart type must have been passed to `register()`, or this throws a
+ * `ChartSpecError`. Returns at once; load, build and draw errors are reported with
+ * `console.error`.
  */
-export const createChart: (el: HTMLElement, spec: object) => Chart = /* @__PURE__ */ createChartFactory({
+export const createChart: (el: HTMLElement, spec: ChartSpec) => Chart = /* @__PURE__ */ createChartFactory({
   loader,
-  makeRenderer,
+  makeHandle,
 });
 
-export { ChartSpecError, VERSION, type Chart, type ColumnInput, type DataInput, type InitOptions };
+export {
+  ChartSpecError,
+  defineChart,
+  register,
+  VERSION,
+  type Chart,
+  type ChartDef,
+  type ColumnInput,
+  type DataInput,
+  type InitOptions,
+};
 
 export type {
   AxisSpec,

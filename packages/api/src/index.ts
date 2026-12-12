@@ -2,7 +2,16 @@
 export const VERSION = '0.0.0';
 
 export { createLoader, type Glue, type InitOptions, type Loader } from './loader';
-export { createChartFactory, type Chart, type MakeRenderer } from './create-chart';
+export { createChartFactory, type Chart, type MakeHandle } from './create-chart';
+export {
+  defineChart,
+  type BuildFn,
+  type ChartDef,
+  type WasmExports,
+  type WasmHandle,
+} from './define-chart';
+export { getChart, register } from './registry';
+export { setWarningsEnabled, warn, type WarningEntry } from './warn';
 export { ChartSpecError } from './errors';
 export {
   extractData,

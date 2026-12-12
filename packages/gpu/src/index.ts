@@ -3,11 +3,15 @@ import {
   ChartSpecError,
   createChartFactory,
   createLoader,
+  defineChart,
+  register,
   VERSION,
   type Chart,
+  type ChartDef,
+  type ChartSpec,
   type ColumnInput,
   type DataInput,
-  type MakeRenderer,
+  type MakeHandle,
 } from '@wasmchart/api';
 import { wrapGpuInit, type InitOptions } from './gpu-init';
 
@@ -26,30 +30,36 @@ const loader = /* @__PURE__ */ wrapGpuInit(
  */
 export const init: (options?: InitOptions) => Promise<void> = loader.init;
 
-// gpu_handle_new creates the page's single device on its first call, so calls run one at a
-// time: a second chart waits for the first device instead of creating its own.
-let handleQueue: Promise<unknown> = Promise.resolve();
-
-// The handle is kept alive with its canvas: dropping it would drop the WebGPU surface.
-// Update/destroy arrive in WART-36.
-const makeRenderer: MakeRenderer<typeof glue> = async (wasm, canvas) => {
-  const created = handleQueue.then(() => wasm.gpu_handle_new(canvas));
-  handleQueue = created.catch(() => undefined);
-  const handle = await created;
-  handle.render();
+// The handle lives as long as its canvas (dropping it would drop the WebGPU surface); update and
+// destroy arrive in WART-36. Concurrent calls share the page's one device (WART-26).
+const makeHandle: MakeHandle<typeof glue> = async (wasm, canvas) => {
+  const handle = await wasm.gpu_handle_new(canvas);
   canvas.dataset.wasmchartBackend = handle.backend();
+  return handle;
 };
 
 /**
  * Creates a chart in `el`: appends a canvas sized to `el` and draws once the engine is
- * loaded. Returns at once; load and draw errors are reported with `console.error`.
+ * loaded. The chart type must have been passed to `register()`, or this throws a
+ * `ChartSpecError`. Returns at once; load, build and draw errors are reported with
+ * `console.error`.
  */
-export const createChart: (el: HTMLElement, spec: object) => Chart = /* @__PURE__ */ createChartFactory({
+export const createChart: (el: HTMLElement, spec: ChartSpec) => Chart = /* @__PURE__ */ createChartFactory({
   loader,
-  makeRenderer,
+  makeHandle,
 });
 
-export { ChartSpecError, VERSION, type Chart, type ColumnInput, type DataInput, type InitOptions };
+export {
+  ChartSpecError,
+  defineChart,
+  register,
+  VERSION,
+  type Chart,
+  type ChartDef,
+  type ColumnInput,
+  type DataInput,
+  type InitOptions,
+};
 
 export type {
   AxisSpec,

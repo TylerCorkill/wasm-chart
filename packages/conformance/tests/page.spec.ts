@@ -23,17 +23,18 @@ test('the alias maps each package glue specifier to its test glue', async ({ pag
   expect(new URL(urls.gpu, PAGE).pathname).toMatch(/\/packages\/conformance\/wasm\/gpu\.test\.js$/);
 });
 
-test('canvas: createChart from source through the alias clears the canvas', async ({ page }) => {
+test('canvas: createChart from source through the alias draws a registered chart', async ({ page }) => {
   await page.goto(PAGE);
   await page.evaluate(async () => {
-    const { init, createChart } = await window.fixturePage.loadPackage('canvas');
+    const { init, createChart, register, defineChart } = await window.fixturePage.loadPackage('canvas');
     await init({ wasm: '/packages/conformance/wasm/canvas.test.wasm' });
-    createChart(document.getElementById('chart')!, {});
+    register(defineChart('dummy', (w) => w.dummy_build, { a11yName: 'Dummy chart' }));
+    createChart(document.getElementById('chart')!, { type: 'dummy', value: 1 } as never);
   });
   const canvas = '#chart canvas';
   await expect
     .poll(async () => ((await page.locator(canvas).count()) === 0 ? 0 : (await centrePixel(page, canvas))[3]))
     .toBeGreaterThan(0);
-  expect(await centrePixel(page, canvas)).toEqual(WHITE);
+  expect(await centrePixel(page, canvas)).toEqual([0x00, 0x72, 0xb2, 255]); // palette[0]
   expect(await readPixel(page, canvas, 1, 1)).toEqual(WHITE);
 });

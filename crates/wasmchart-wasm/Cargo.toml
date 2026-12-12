@@ -12,7 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [features]
 default = []
 # Test-only exports (`fixture_*`), built into `<pkg>.test.wasm` and never into a release build (X15).
-fixtures = []
+fixtures = ["wasmchart-core/fixtures"]
 # Emits the spec type declarations (tsify) for `pnpm gen:types`; never part of a release build.
 ts = ["wasmchart-core/ts"]
 canvas = ["wasmchart-render/canvas", "wasmchart-render/svg", "dep:web-sys"]
@@ -36,6 +36,10 @@ web-sys = { version = "=0.3.107", optional = true, features = [
   "Window",
   "Performance",
 ] }
+
+[dev-dependencies]
+wasm-bindgen-test = "=0.3.80"
+web-sys = { version = "=0.3.107", features = ["Document", "Element", "HtmlCanvasElement", "Window"] }
 
 [lints]
 workspace = true

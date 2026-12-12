@@ -14,6 +14,7 @@ pub mod spec;
 pub mod text;
 pub mod theme;
 pub mod transform;
+pub mod warnings;
 
 /// Version of the engine crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

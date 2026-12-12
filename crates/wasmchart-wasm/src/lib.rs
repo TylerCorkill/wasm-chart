@@ -32,17 +32,28 @@ mod gpu_shared;
 #[cfg(all(feature = "gpu", target_arch = "wasm32"))]
 mod spike_gpu;
 #[cfg(all(feature = "gpu", target_arch = "wasm32"))]
-pub use gpu::{Handle, gpu_handle_new, set_gpu_backend_pref};
+pub use gpu::{gpu_handle_new, set_gpu_backend_pref};
 
 #[cfg(all(feature = "fixtures", feature = "gpu", target_arch = "wasm32"))]
 mod fixture_gpu;
+
+// The chart handle (WART-28): its renderer is the package's, so it needs the browser.
+#[cfg(any(feature = "canvas", all(feature = "gpu", target_arch = "wasm32")))]
+mod handle;
+#[cfg(any(feature = "canvas", all(feature = "gpu", target_arch = "wasm32")))]
+pub use handle::Handle;
+#[cfg(any(feature = "canvas", all(feature = "gpu", target_arch = "wasm32")))]
+mod charts;
+#[cfg(all(
+    feature = "fixtures",
+    any(feature = "canvas", all(feature = "gpu", target_arch = "wasm32"))
+))]
+pub use charts::dummy_build;
 
 #[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(all(feature = "fixtures", feature = "canvas"))]
 mod fixture_canvas;
-#[cfg(feature = "canvas")]
-pub use canvas::Handle;
 
 #[cfg(all(
     feature = "fixtures",
