@@ -367,6 +367,11 @@ mod renderer {
                     "wasmchart: gpu error: {e}"
                 )));
             }));
+            device.set_device_lost_callback(|reason, message| {
+                web_sys::console::error_1(&JsValue::from_str(&format!(
+                    "wasmchart: gpu device lost ({reason:?}): {message}"
+                )));
+            });
             let limits = device.limits();
             let pipelines = Pipelines::new(&device, format, sample_count);
             let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -601,6 +606,11 @@ mod renderer {
                 Some(msaa) => (msaa, Some(&surface_view), wgpu::StoreOp::Discard),
                 None => (&surface_view, None, wgpu::StoreOp::Store),
             };
+            // In capture mode (tests), validation errors of this frame are logged.
+            let scope = self
+                .capture
+                .is_some()
+                .then(|| self.device.push_error_scope(wgpu::ErrorFilter::Validation));
             let mut encoder = self
                 .device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
@@ -667,6 +677,16 @@ mod renderer {
             }
             self.queue.submit([encoder.finish()]);
             self.queue.present(frame);
+            if let Some(scope) = scope {
+                let error = scope.pop();
+                wasm_bindgen_futures::spawn_local(async move {
+                    if let Some(e) = error.await {
+                        web_sys::console::error_1(&JsValue::from_str(&format!(
+                            "wasmchart: gpu validation error: {e}"
+                        )));
+                    }
+                });
+            }
             self.stats = FrameStats {
                 draw_calls: batches.draws.len() as u32,
                 instances: batches.instances(),
