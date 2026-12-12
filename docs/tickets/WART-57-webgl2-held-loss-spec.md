@@ -1,8 +1,8 @@
 ---
 id: WART-57
 title: Make the "setData while lost" loss spec runnable on WebGL2
-status: grooming
-groomed:
+status: ready
+groomed: 2026-12-12, 3 rounds
 tracker: https://linear.app/theboiler/issue/WART-57
 depends-on: [WART-40]
 ---
@@ -98,3 +98,5 @@ Pick the simplest option that meets the acceptance criteria and explain it in th
 ### Round 2: NOT READY
 - C1 default loseDevice while held → no-op (author)
 - Assumptions reviewed, all correct (author)
+
+### Round 3: READY
