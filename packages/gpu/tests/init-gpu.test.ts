@@ -6,7 +6,7 @@ import { wrapGpuInit } from '../src/gpu-init';
 const EMPTY_WASM = () => new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]).buffer;
 
 function setup() {
-  const glue = { default: vi.fn(async () => undefined), set_gpu_backend_pref: vi.fn() };
+  const glue = { default: vi.fn(async () => undefined), set_gpu_backend_pref: vi.fn(), text_measure_invalidate: vi.fn() };
   const loader = createLoader({ defaultWasmUrl: () => new URL('https://example.invalid/gpu.wasm'), glue });
   // load() without a prior init({ wasm }) fetches the default URL; serve the empty module.
   vi.stubGlobal('fetch', async () => new Response(EMPTY_WASM(), { headers: { 'content-type': 'application/wasm' } }));

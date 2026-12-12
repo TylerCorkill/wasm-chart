@@ -21,6 +21,7 @@ function fakeGlue() {
       return {};
     }),
     version: () => '0.0.0',
+    text_measure_invalidate: vi.fn(),
   } satisfies Glue & { version(): string };
   return { glue, received };
 }

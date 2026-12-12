@@ -1,3 +1,5 @@
+import { registerInvalidate } from './text/fonts';
+
 /** Options for `init()`. Identical in both packages. */
 export interface InitOptions {
   /**
@@ -9,7 +11,10 @@ export interface InitOptions {
 }
 
 /** The wasm-bindgen glue module namespace (`import * as glue from '<pkg>.js'`). */
-export type Glue = { default(o: { module_or_path: WebAssembly.Module }): Promise<unknown> };
+export type Glue = {
+  default(o: { module_or_path: WebAssembly.Module }): Promise<unknown>;
+  text_measure_invalidate(): void;
+};
 
 export interface Loader<E extends Glue> {
   /** Starts loading (if not started) and resolves when the engine is ready. */
@@ -75,6 +80,8 @@ export function createLoader<E extends Glue>(cfg: { defaultWasmUrl: () => URL; g
       try {
         const module = await compile(input ?? cfg.defaultWasmUrl());
         await cfg.glue.default({ module_or_path: module });
+        // Once per instance: `pending` is memoised, so this runs only on a successful start.
+        registerInvalidate(() => cfg.glue.text_measure_invalidate());
         return cfg.glue;
       } catch (err) {
         if (err instanceof Error && err.message.startsWith(LOAD_FAILED)) throw err;
