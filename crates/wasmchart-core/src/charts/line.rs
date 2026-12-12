@@ -5,14 +5,16 @@
 use std::ops::Range;
 
 use super::{
-    AxesOptions, AxisOptions, ChartError, ChartKind, ChartWarning, Domains, MarkCtx, Transformed,
+    AxesOptions, AxisOptions, ChartError, ChartKind, ChartWarning, Domains, Legend, MarkCtx,
+    Transformed, line_style,
 };
 use crate::data::{Column, DataSet};
 use crate::scene::{Cap, Curve, HitRef, Join, Mark, PointStyle, Pt, Stroke};
 use crate::spec::{CommonSpec, CurveKind, LineSpec, ScaleKind};
+use crate::theme::Theme;
 use crate::warnings::LOG_NON_POSITIVE;
 
-/// Radius in CSS px of the dot drawn for a run of one point (P14).
+/// Radius in CSS px of a marker and of the dot drawn for a run of one point (P14).
 const DOT_RADIUS: f32 = 3.0;
 
 impl From<CurveKind> for Curve {
@@ -66,45 +68,64 @@ impl ChartKind for Line {
         domains(spec, d)
     }
 
+    fn legend(spec: &LineSpec, _: &LineDerived, theme: &Theme) -> Option<Legend> {
+        line_style::legend(spec, theme)
+    }
+
+    /// Pass 1: every series' paths. Pass 2, per series: a marker per non-missing point when
+    /// markers are on, else only the dots of isolated points.
     fn marks(spec: &LineSpec, d: &LineDerived, cx: &MarkCtx) -> Vec<Mark> {
         let curve = Curve::from(spec.curve.unwrap_or(CurveKind::Linear));
-        // WART-31 replaces palette[0] with per-series colours.
-        let color = cx.theme.palette[0];
-        let stroke = Stroke {
-            color,
-            width: cx.theme.series_width,
-            dash: None,
-            join: Join::Round,
-            cap: Cap::Round,
-            snap: false,
+        let at = |series: &SeriesLine, i: usize| Pt {
+            x: cx.x.map(series.x[i]) as f32,
+            y: cx.y.map(series.y[i]) as f32,
         };
+        let colors: Vec<_> = spec
+            .series
+            .iter()
+            .enumerate()
+            .map(|(i, s)| line_style::series_color(s, i, cx.theme))
+            .collect();
         let mut marks = Vec::new();
         for (s, series) in d.series.iter().enumerate() {
-            for run in &series.runs {
-                let at = |i: usize| Pt {
-                    x: cx.x.map(series.x[i]) as f32,
-                    y: cx.y.map(series.y[i]) as f32,
-                };
-                let hit = Some(HitRef {
-                    series: s as u32,
-                    index: run.start as u32,
+            let stroke = Stroke {
+                color: colors[s],
+                width: cx.theme.series_width,
+                dash: None,
+                join: Join::Round,
+                cap: Cap::Round,
+                snap: false,
+            };
+            for run in series.runs.iter().filter(|r| r.len() >= 2) {
+                marks.push(Mark::Path {
+                    pts: run.clone().map(|i| at(series, i)).collect(),
+                    curve,
+                    stroke: stroke.clone(),
+                    hit: Some(HitRef {
+                        series: s as u32,
+                        index: run.start as u32,
+                    }),
                 });
-                if run.len() >= 2 {
-                    marks.push(Mark::Path {
-                        pts: run.clone().map(at).collect(),
-                        curve,
-                        stroke: stroke.clone(),
-                        hit,
-                    });
-                } else if run.len() == 1 {
+            }
+        }
+        for (s, series) in d.series.iter().enumerate() {
+            let all = line_style::markers_on(spec, &spec.series[s]);
+            for run in &series.runs {
+                if !all && run.len() != 1 {
+                    continue;
+                }
+                for i in run.clone() {
                     marks.push(Mark::Point {
-                        at: at(run.start),
+                        at: at(series, i),
                         radius: DOT_RADIUS,
                         style: PointStyle {
-                            fill: color,
+                            fill: colors[s],
                             stroke: None,
                         },
-                        hit,
+                        hit: Some(HitRef {
+                            series: s as u32,
+                            index: i as u32,
+                        }),
                     });
                 }
             }

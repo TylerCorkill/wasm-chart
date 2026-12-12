@@ -195,13 +195,13 @@ fn log_y_warns_once_about_the_zero() {
 }
 
 #[test]
-fn series_stroke_is_palette_0_two_px_wide() {
+fn series_strokes_follow_the_palette_two_px_wide() {
     // The SVG writer lower-cases hex colours: #0072B2 is written `#0072b2`.
     let svg = svg(&fixture_3x20(Some("linear")));
     let paths: Vec<&str> = svg.lines().filter(|l| l.starts_with("<path")).collect();
     assert_eq!(paths.len(), 3);
-    for p in paths {
-        assert!(p.contains("stroke=\"#0072b2\""), "{p}");
+    for (p, colour) in paths.iter().zip(["#0072b2", "#e69f00", "#009e73"]) {
+        assert!(p.contains(&format!("stroke=\"{colour}\"")), "{p}");
         assert!(p.contains("stroke-width=\"2\""), "{p}");
     }
 }
@@ -228,8 +228,8 @@ fn marks_follow_the_runs() {
         [
             ("path", 4, 1),
             ("path", 2, 7),
-            ("point", 1, 10),
-            ("path", 7, 12)
+            ("path", 7, 12),
+            ("point", 1, 10)
         ]
     );
 }

@@ -31,6 +31,12 @@ function line3x20(): object {
   return { type: 'line', x: { field: 'x' }, y: { field: 'y' }, series };
 }
 
+/** "3 series with markers": `line-3x20` with `markers: true`, series named for the legend. */
+function line3x20Markers(): object {
+  const spec = line3x20() as { series: object[] };
+  return { ...spec, markers: true, series: spec.series.map((s, i) => ({ ...s, name: `Series ${i + 1}` })) };
+}
+
 /** `histogram`: `normal1000`, default settings (WART-34). */
 function histogramNormal1000(): object {
   const gen = new Gen(42);
@@ -150,6 +156,15 @@ curveSelect.addEventListener('change', () => {
   lastValidSpec = spec;
   specInput.value = JSON.stringify(spec);
   specError.textContent = '';
+  void render(spec);
+});
+
+document.getElementById('markers-example')?.addEventListener('click', () => {
+  const spec = line3x20Markers();
+  lastValidSpec = spec;
+  specInput.value = JSON.stringify(spec);
+  specError.textContent = '';
+  syncCurveSelect(spec);
   void render(spec);
 });
 

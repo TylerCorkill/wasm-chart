@@ -10,8 +10,8 @@
 <line x1="37.34" y1="16.5" x2="624" y2="16.5" stroke="#e6e8eb" stroke-width="1" stroke-linecap="butt"/>
 <path d="M69.93 25.97L102.52 106.08L135.12 155.71L167.71 178.74" fill="none" stroke="#0072b2" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
 <path d="M265.49 215.35L298.08 244.33" fill="none" stroke="#0072b2" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
-<circle cx="363.26" cy="362.37" r="3" fill="#0072b2"/>
 <path d="M428.45 253.29L461.04 236.59L493.63 188.31L526.22 143.49L558.82 124.6L591.41 187.08L624 81.35" fill="none" stroke="#0072b2" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-miterlimit="4"/>
+<circle cx="363.26" cy="362.37" r="3" fill="#0072b2"/>
 <line x1="37.34" y1="364.5" x2="624" y2="364.5" stroke="#8c959f" stroke-width="1" stroke-linecap="butt"/>
 <line x1="37.5" y1="364" x2="37.5" y2="368" stroke="#8c959f" stroke-width="1" stroke-linecap="butt"/>
 <line x1="102.5" y1="364" x2="102.5" y2="368" stroke="#8c959f" stroke-width="1" stroke-linecap="butt"/>
