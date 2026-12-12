@@ -6,6 +6,9 @@ compile_error!("enable exactly one of the features `canvas` or `gpu`");
 
 use wasm_bindgen::prelude::*;
 
+mod data;
+pub use data::{DataSetBuilder, DataSetHandle};
+
 /// Version of the wasm engine (placeholder export so every build has one real export).
 #[wasm_bindgen]
 pub fn version() -> String {

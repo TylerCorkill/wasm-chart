@@ -1029,6 +1029,7 @@ dependencies = [
 name = "wasmchart-wasm"
 version = "0.0.0"
 dependencies = [
+ "js-sys",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasmchart-core",
