@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WASM chart architecture plan</title>
+<meta name="claude:search" content="An architecture plan for two interchangeable web charting SDKs, one Canvas2D and one WebGPU with WebGL2 fallback, sharing one API and a Rust engine compiled to WebAssembly, with per-app trimming of unused charts. It covers packaging, support for any front-end framework through a custom element, the rendering pipeline and the developer API. It shows layered diagrams, code samples for line charts and histograms, a decisions table and a milestone roadmap. Similar to a technical design doc or RFC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8ecee);--mute:light-dark(#4a5560,#9fb0ba);--red:light-dark(#e3120b,#ff5a4e);--slate:light-dark(#2e6f8e,#6fb3d2);--panel:light-dark(#e3ecf0,#1a2a33);--rule:light-dark(#c9d5db,#2b3d47);--code:light-dark(#f4f7f8,#0b1317)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px);border-top:1px solid var(--rule)}
+.in{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(32px,4.6vw,52px);max-width:22ch}
+h2{font-size:clamp(26px,3vw,36px)}
+h3{font-size:18px;margin:1.2em 0 .3em}
+p{margin:.4em 0 .9em;max-width:70ch}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:4px 12px;margin-bottom:18px}
+.lede{font-size:18px;color:var(--mute)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.do{background:var(--panel);padding:16px 20px;margin-top:16px}
+.do b{color:var(--red)}
+.do ul{margin:.3em 0 0;padding-left:1.2em}
+nav.scroll{display:flex;gap:6px;white-space:nowrap;padding:10px max(5vw,16px);border-top:1px solid var(--rule);background:var(--bg)}
+.scroll{overflow-x:auto}.scroll a{flex:none}
+nav a{color:var(--ink);text-decoration:none;padding:10px 12px;font-size:14px;font-weight:500}
+nav a:hover,nav a:focus-visible{color:var(--red)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+svg{max-width:100%;height:auto;display:block;color:var(--ink)}
+svg text{font:12.5px Inter,system-ui,sans-serif;fill:currentColor}
+svg .t{font-weight:600;font-size:13.5px}
+svg .s{fill:var(--mute);font-size:11.5px}
+svg .box{fill:var(--bg);stroke:currentColor;stroke-width:1.2}
+svg .pn{fill:var(--panel);stroke:none}
+svg .ac{fill:var(--red);stroke:none}
+svg .ac+text,svg .ac~.w{fill:#fff}
+svg .w{fill:#fff}
+svg .dash{fill:none;stroke:currentColor;stroke-dasharray:5 4;opacity:.6}
+svg .ln{stroke:currentColor;stroke-width:1.3;fill:none}
+svg .lr{stroke:var(--red);stroke-width:1.6;fill:none}
+svg .sl{fill:var(--slate)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px)}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.code{position:relative;margin:8px 0 18px}
+pre{overflow-x:auto;background:var(--code);border:1px solid var(--rule);padding:16px;margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace}
+.cp{position:absolute;top:6px;right:6px;font:500 13px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--rule);padding:6px 12px;min-height:32px;cursor:pointer}
+.cp:focus-visible,button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.c{color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td:first-child{font-weight:600}
+.pick{color:var(--red);font-weight:600}
+.steps{display:grid;gap:0}
+.st{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1.2fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.st .m{font:600 22px "Source Serif 4",Georgia,serif;color:var(--red)}
+.st .d{color:var(--mute);font-size:15px}
+@media(max-width:700px){.st{grid-template-columns:56px minmax(0,1fr)}.st .d{grid-column:2}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:clamp(16px,2.5vw,32px)}
+.cols>div{border-top:3px solid var(--ink);padding-top:10px}
+.cols ul{padding-left:1.1em;margin:.3em 0}
+.cols li{margin:.25em 0}
+.bud{display:grid;gap:10px;margin-top:10px}
+.bud div{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:12px;align-items:center}
+.bar{height:26px;background:var(--panel);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--slate)}
+.bar span{position:absolute;left:8px;top:2px;font-size:14px;color:#fff;font-weight:600}
+@media(max-width:600px){.bud div{grid-template-columns:minmax(0,1fr)}}
+.note{font-size:14px;color:var(--mute)}
+ol.q li{margin:.4em 0}
+footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1px solid var(--rule)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--mute)}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--rule)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band" style="border-top:0">
+<div class="in hero">
+<div>
+<span class="tab">Architecture plan · draft 9</span>
+<h1>Build the engine in Rust, ship it as two interchangeable web SDKs</h1>
+<p class="lede">Rust is an implementation detail. Front-end developers install one of two npm packages with the same API: <code>@wasmchart/canvas</code>, a small Canvas2D build for everyday charts, or <code>@wasmchart/gpu</code>, which draws with WebGPU and falls back to WebGL2 for large data. Switching is a one-line import change, and each app ships only the charts it imports. Both work from plain JavaScript or TypeScript, from React, Vue, Svelte or Angular, or from a plain HTML page with a <code>&lt;wasm-chart&gt;</code> tag. The MVP proves the whole pipeline with a line chart and a histogram in both packages.</p>
+<div class="do">
+<b>Decisions settled on 11 December 2026</b>
+<ul>
+<li>Rust compiled to wasm, two packages with one API, no public Rust API</li>
+<li>Placeholder names kept, MIT OR Apache-2.0, pnpm and changesets</li>
+<li>Still open: the GPU package size limit, set after M0 measures <code>wgpu</code></li>
+</ul>
+</div>
+</div>
+<figure>
+<svg viewBox="0 0 760 600" role="img" aria-label="Layered architecture: plain JavaScript, frameworks and plain HTML pages use one shared TypeScript API, either directly or through a custom element. The API ships in two packages: @wasmchart/canvas, whose wasm build draws with Canvas2D, and @wasmchart/gpu, whose wasm build draws with WebGPU and falls back to WebGL2. Both are compiled from the same Rust core and both export SVG.">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="20" y="16" width="228" height="52"/><text class="t" x="36" y="39">Plain JS or TS</text><text class="s" x="36" y="57">any bundler or none</text>
+<rect class="box" x="266" y="16" width="228" height="52"/><text class="t" x="282" y="39">React, Vue, Svelte, Angular</text><text class="s" x="282" y="57">component frameworks</text>
+<rect class="box" x="512" y="16" width="228" height="52"/><text class="t" x="528" y="39">Plain HTML page</text><text class="s" x="528" y="57">one script tag from a CDN</text>
+<rect class="pn" x="266" y="112" width="474" height="58"/><text class="t" x="282" y="136">Framework layer · &lt;wasm-chart&gt; custom element</text><text class="s" x="282" y="156">works in every framework; thin wrappers added later for ergonomics</text>
+<rect class="pn" x="20" y="214" width="720" height="58"/><text class="t" x="36" y="238">Shared TypeScript API · identical in both packages</text><text class="s" x="36" y="258">createChart, &lt;wasm-chart&gt;, events, tooltip, DOM text labels, wasm loading, typed spec</text>
+<rect class="box" x="20" y="316" width="340" height="58"/><text class="t" x="36" y="340">@wasmchart/canvas</text><text class="s" x="36" y="360">canvas.wasm: core + Canvas2D + SVG · small</text>
+<rect class="box" x="400" y="316" width="340" height="58"/><text class="t" x="416" y="340">@wasmchart/gpu</text><text class="s" x="416" y="360">gpu.wasm: core + wgpu + SVG · large data</text>
+<rect class="ac" x="20" y="418" width="720" height="72"/><text class="t w" x="36" y="445">wasmchart-core · pure Rust engine, compiled into both</text><text class="w" x="36" y="470" style="font-size:12px">spec · data · transforms · scales · layout · scene · charts: line, histogram</text>
+<rect class="box" x="20" y="534" width="165" height="50"/><text class="t" x="32" y="557">Canvas2D</text><text class="s" x="32" y="574">canvas package</text>
+<rect class="box" x="205" y="534" width="165" height="50"/><text class="t" x="217" y="557">WebGPU</text><text class="s" x="217" y="574">gpu package</text>
+<rect class="dash" x="390" y="534" width="165" height="50"/><text class="t" x="402" y="557">WebGL2</text><text class="s" x="402" y="574">gpu, if no WebGPU</text>
+<rect class="box" x="575" y="534" width="165" height="50"/><text class="t" x="587" y="557">SVG output</text><text class="s" x="587" y="574">both, for export</text>
+<path class="ln" d="M134 68V210" marker-end="url(#a1)"/><text x="144" y="136">createChart</text><text x="144" y="152">(el, spec)</text>
+<path class="ln" d="M380 68V108" marker-end="url(#a1)"/><path class="ln" d="M626 68V108" marker-end="url(#a1)"/>
+<path class="ln" d="M500 170V210" marker-end="url(#a1)"/><text x="510" y="195">same handle inside</text>
+<path class="ln" d="M190 272V312" marker-end="url(#a1)"/><path class="ln" d="M570 272V312" marker-end="url(#a1)"/><text x="380" y="298" text-anchor="middle">import one package</text>
+<path class="ln" d="M190 374V414" marker-end="url(#a1)"/><path class="ln" d="M570 374V414" marker-end="url(#a1)"/><text x="380" y="400" text-anchor="middle">same core, two builds</text>
+<path class="ln" d="M102 490V530" marker-end="url(#a1)"/><path class="ln" d="M287 490V530" marker-end="url(#a1)"/><path class="ln" d="M472 490V530" marker-end="url(#a1)"/><path class="ln" d="M657 490V530" marker-end="url(#a1)"/>
+<text x="380" y="515" text-anchor="middle">Scene</text>
+</svg>
+<figcaption>Developers only touch the top three layers, which are the same whichever package they install. The red core is compiled into both packages and decides what every chart looks like.</figcaption>
+</figure>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#decision">Library or SDK</a><a href="#two">Two SDKs</a><a href="#trim">Chart trimming</a><a href="#layout">Workspace</a><a href="#frontends">Front ends</a><a href="#pipeline">Pipeline</a><a href="#gpu">GPU rendering</a><a href="#extend">Extension point</a><a href="#api">Developer API</a><a href="#mvp">MVP charts</a><a href="#choices">Key decisions</a><a href="#plan">Milestones</a><a href="#next">After the MVP</a><a href="#open">Decisions</a>
+</nav>
+
+<section class="band" id="decision">
+<div class="in">
+<h2>Ship an SDK; keep Rust as an implementation detail</h2>
+<p>With web front ends as the only audience, a public Rust library adds a second API to version and document with nobody to use it. Front-end developers want an npm install, types in their editor and a chart in a <code>div</code>; they should never need to know wasm-bindgen exists.</p>
+<p>The core crate still stays free of web dependencies. That costs nothing, keeps native tests fast, and leaves the door open to publishing it later if Rust front-end users appear.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 760 270" role="img" aria-label="Three options compared. Rust library: web developers must write their own glue. Web SDK, recommended: every front end installs one package and the Rust core stays private. Hybrid, deferred: also publishes the Rust core, adding a second public API with no users yet." style="min-width:600px">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<text class="t" x="20" y="22">A · Rust library</text>
+<text class="t" x="275" y="22" style="fill:var(--red)">B · Web SDK (recommended)</text>
+<text class="t" x="530" y="22">C · Hybrid (deferred)</text>
+<g>
+<rect class="box" x="20" y="40" width="210" height="40"/><text x="34" y="65">Web developers</text>
+<rect class="dash" x="20" y="110" width="210" height="44"/><text class="s" x="34" y="129">glue they must write:</text><text class="s" x="34" y="145">wasm build, DOM, resize, events</text>
+<rect class="pn" x="20" y="184" width="210" height="44"/><text class="t" x="36" y="211">Rust crate</text>
+<path class="ln" d="M125 80V106" marker-end="url(#a2)"/><path class="ln" d="M125 154V180" marker-end="url(#a2)"/>
+<text class="s" x="20" y="252">Needs a Rust toolchain to adopt</text>
+</g>
+<g>
+<rect class="box" x="275" y="40" width="100" height="40"/><text x="289" y="65">JS / TS</text>
+<rect class="box" x="385" y="40" width="100" height="40"/><text x="399" y="65">Frameworks</text>
+<rect class="pn" x="275" y="110" width="210" height="44"/><text class="t" x="291" y="137">npm SDK + custom element</text>
+<rect class="ac" x="275" y="184" width="210" height="44"/><text class="t w" x="291" y="205">Rust core</text><text class="w" x="291" y="221" style="font-size:11.5px">private, inside the package</text>
+<path class="ln" d="M325 80V106" marker-end="url(#a2)"/><path class="ln" d="M435 80V106" marker-end="url(#a2)"/><path class="ln" d="M380 154V180" marker-end="url(#a2)"/>
+<text class="s" x="275" y="252">One public API to version</text>
+</g>
+<g>
+<rect class="box" x="530" y="40" width="100" height="40"/><text x="544" y="65">Web devs</text>
+<rect class="dash" x="640" y="40" width="100" height="40"/><text x="654" y="65">Rust devs</text>
+<rect class="pn" x="530" y="110" width="100" height="44"/><text class="t" x="544" y="137">npm SDK</text>
+<rect class="pn" x="530" y="184" width="210" height="44"/><text class="t" x="546" y="205">public Rust core</text><text class="s" x="546" y="221">second API, no users yet</text>
+<path class="ln" d="M580 80V106" marker-end="url(#a2)"/><path class="ln" d="M580 154V180" marker-end="url(#a2)"/><path class="dash" d="M690 80V180"/>
+<text class="s" x="530" y="252">Possible later at no extra cost</text>
+</g>
+</svg>
+</div>
+<figcaption>B ships the same engine as C. The only difference is whether the Rust crate is published, so choosing B now closes nothing off.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="two">
+<div class="in">
+<h2>Two packages, one API: switching renderers is a one-line import change</h2>
+<p>Both packages are built from the same TypeScript source and the same Rust core. The only differences are which renderer is compiled into the <code>.wasm</code> file and how large that file is. Application code, chart registration, specs, events and the <code>&lt;wasm-chart&gt;</code> tag stay exactly the same, and the trimming plugin works with either package.</p>
+<div class="two">
+<div>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>import { createChart, register, line } from '@wasmchart/canvas';
+<span class="c">// import { createChart, register, line } from '@wasmchart/gpu';</span>
+
+register(line);                      <span class="c">// unchanged</span>
+const chart = createChart(el, spec); <span class="c">// unchanged</span>
+chart.backend; <span class="c">// 'canvas2d' | 'webgpu' | 'webgl2'</span></code></pre></div>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code><span class="c">// Or choose at runtime, loading only one package</span>
+const sdk = points &gt; 200_000
+  ? await import('@wasmchart/gpu')
+  : await import('@wasmchart/canvas');
+
+if (!(await sdk.isSupported())) { <span class="c">/* use the other */</span> }
+sdk.register(sdk.line);
+sdk.createChart(el, spec);</code></pre></div>
+</div>
+<div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))">
+<div><h3>@wasmchart/canvas</h3><ul><li>Canvas2D, works on every device</li><li>Smallest download, quickest first draw</li><li>No cap on charts per page</li><li>Best for dashboards and most apps</li></ul></div>
+<div><h3>@wasmchart/gpu</h3><ul><li>WebGPU, falling back to WebGL2</li><li>Hundreds of thousands to millions of points</li><li>Room for GPU compute later</li><li>Larger download, measured in M0</li></ul></div>
+</div>
+</div>
+<h3>What keeps the two identical</h3>
+<div class="cols">
+<div><p><b>One TypeScript source.</b> The API lives in a private <code>packages/api</code> folder and is compiled into both packages. Each package adds only a few lines that point the loader at its own <code>.wasm</code>.</p></div>
+<div><p><b>Shared behaviour off the renderer.</b> Text labels, tooltips, hover, events, layout and data handling all run in the shared TypeScript or the shared core. Renderers only draw shapes, so charts behave the same in both.</p></div>
+<div><p><b>One conformance suite.</b> Every API and visual test runs against both packages, on Canvas2D, WebGPU and WebGL2, and each render is compared with the same SVG snapshot. A difference fails the build.</p></div>
+<div><p><b>Released together.</b> Both packages always share a version number and ship in the same release, so swapping never changes the API version.</p></div>
+<div><p><b>Renderer options in one place.</b> GPU-only settings go under <code>init({ gpu: {...} })</code>, such as <code>backend: 'auto' | 'webgpu' | 'webgl2'</code> (default <code>auto</code>) to force a backend. The Canvas2D package accepts and ignores them, with a warning.</p></div>
+<div><p><b>One package per page.</b> Both register <code>&lt;wasm-chart&gt;</code>. Loading both on one page triggers a warning; <code>defineElement('name')</code> registers under another tag for pages that mix them on purpose.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="trim">
+<div class="in">
+<h2>Apps ship only the charts they import, with no Rust toolchain</h2>
+<p>Each chart is a named JavaScript export and its own entry point in the <code>.wasm</code> file. Apps register the charts they use. With a plugin for Vite, webpack or esbuild, or a trim step after a Turbopack build, the build then removes every unused chart from the <code>.wasm</code> as well, using Binaryen, which installs from npm. Without trimming everything still works; the app just ships every chart.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 760 250" role="img" aria-label="Build-time trimming: app code imports only the line chart; the bundler tree-shakes the JavaScript; the plugin reads which chart exports survived; Binaryen removes the other exports and their code; the result is a wasm file with the core, the renderer and the line chart only. Without the plugin, the full wasm file ships and still works." style="min-width:620px">
+<defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="20" y="20" width="220" height="62"/><text class="t" x="34" y="46">App code</text><text class="s" x="34" y="66">import { line }; register(line)</text>
+<rect class="box" x="270" y="20" width="220" height="62"/><text class="t" x="284" y="46">Bundler tree-shakes JS</text><text class="s" x="284" y="66">histogram module dropped</text>
+<rect class="pn" x="520" y="20" width="220" height="62"/><text class="t" x="534" y="46">wasmchart plugin</text><text class="s" x="534" y="66">sees only line_build in use</text>
+<rect class="pn" x="520" y="140" width="220" height="62"/><text class="t" x="534" y="166">Binaryen dead-code removal</text><text class="s" x="534" y="186">drops histogram_build and its code</text>
+<rect class="ac" x="270" y="140" width="220" height="62"/><text class="t w" x="284" y="166">Trimmed .wasm</text><text class="w" x="284" y="186" style="font-size:11.5px">core + renderer + line</text>
+<rect class="dash" x="20" y="140" width="220" height="62"/><text class="t" x="34" y="166">Full .wasm</text><text class="s" x="34" y="186">every chart; still correct</text>
+<path class="ln" d="M240 51H266" marker-end="url(#a5)"/><path class="ln" d="M490 51H516" marker-end="url(#a5)"/>
+<path class="ln" d="M630 82V136" marker-end="url(#a5)"/><path class="ln" d="M520 171H494" marker-end="url(#a5)"/>
+<path class="dash" d="M380 82L130 136"/><text x="20" y="112">without trimming</text>
+<text class="s" x="20" y="236">Pages without a build step take the dashed path. Turbopack runs the same trim as a step after the build.</text>
+</svg>
+</div>
+<figcaption>Trimming is an optimisation on top of a build that already works, so a missing or failing plugin never breaks an app.</figcaption>
+</figure>
+<div class="two" style="margin-top:20px">
+<div>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>import { createChart, register, line }
+  from '@wasmchart/canvas';
+
+register(line); <span class="c">// once, at startup</span>
+createChart(el, { type: 'line', ...rest });
+
+<span class="c">// An unregistered type throws a clear error:</span>
+<span class="c">// ChartSpecError: chart "histogram" is not registered;</span>
+<span class="c">// import { histogram } and pass it to register()</span></code></pre></div>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code><span class="c">// vite.config.ts</span>
+import wasmchart from '@wasmchart/vite-plugin';
+export default { plugins: [wasmchart()] };</code></pre></div>
+<p class="note">For pages without a build step, <code>@wasmchart/canvas/auto</code> registers every chart and the <code>&lt;wasm-chart&gt;</code> element in one script.</p>
+<h3>Where trimming runs in 0.1</h3>
+<ul>
+<li><b>Vite</b>, including Nuxt, SvelteKit and Astro: <code>@wasmchart/vite-plugin</code></li>
+<li><b>webpack 5</b>, including Next.js built with webpack: <code>@wasmchart/webpack-plugin</code></li>
+<li><b>esbuild</b>: <code>@wasmchart/esbuild-plugin</code>, which reads esbuild's metafile when the build ends</li>
+<li><b>Angular CLI</b>: the esbuild plugin, loaded through <code>@angular-builders/custom-esbuild</code>, because the default builder takes no plugins</li>
+<li><b>Next.js with Turbopack</b>: <code>wasmchart trim .next</code> as a <code>postbuild</code> script, since Turbopack has no hook for rewriting output files. It renames the trimmed file and updates every reference, so caches never serve a stale copy.</li>
+</ul>
+</div>
+<div>
+<h3>How the trimming works</h3>
+<ul>
+<li>The wasm file has one export per chart, such as <code>line_build</code> and <code>histogram_build</code>. Each runs the shared pipeline for its chart type. Nothing else in the file refers to a chart's code, so removing its export leaves that code unreachable.</li>
+<li>After building, the chart handle holds the chart behind a trait object, so <code>update</code>, <code>setData</code> and hover need no per-chart exports.</li>
+<li>Only the JavaScript chart object, <code>line</code>, calls <code>line_build</code>. If the app never imports it, the bundler drops it and the plugin sees the export is unused.</li>
+<li>The plugin runs Binaryen's dead-code removal with the surviving exports as roots and emits the trimmed file under a content hash.</li>
+<li>The main risk is wasm-bindgen's generated glue code, which must tolerate removed exports. M0 includes a spike to prove this before the API is fixed.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="layout">
+<div class="in two">
+<div>
+<h2>A Cargo workspace plus an npm workspace in one repo, two packages out</h2>
+<p>The Rust crates are private build inputs. What gets published is <code>@wasmchart/canvas</code> and <code>@wasmchart/gpu</code>, each holding ES module JavaScript, TypeScript types, its own <code>.wasm</code> file, and an <code>/element</code> entry that registers <code>&lt;wasm-chart&gt;</code>. The boundary crate is built twice, once per renderer feature.</p>
+<p>The core crate has no <code>web-sys</code> or <code>wasm-bindgen</code> dependency, so it builds and tests natively with plain <code>cargo test</code>. Only the boundary crate knows it is running in a browser.</p>
+<p>Spec types are defined once in Rust and exported to TypeScript with <code>tsify</code>, so the SDK's types cannot drift from what the engine accepts.</p>
+<p>Users never compile Rust. JavaScript tree-shaking uses named ES module exports, with everything but the <code>auto</code> and element entries marked free of side effects. The <code>.wasm</code> is trimmed by the bundler plugins described above, and CI tracks how much each chart adds with <code>twiggy</code>.</p>
+</div>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>wasm-chart/
+├─ Cargo.toml              <span class="c"># workspace</span>
+├─ crates/
+│  ├─ wasmchart-core/      <span class="c"># pure Rust engine</span>
+│  │  └─ src/
+│  │     ├─ spec/          <span class="c"># ChartSpec enum, validation</span>
+│  │     ├─ data/          <span class="c"># DataSet, Column (f64, str, time)</span>
+│  │     ├─ transform/     <span class="c"># bin, sort, extent, downsample</span>
+│  │     ├─ scale/         <span class="c"># linear, log, time, band, nice ticks</span>
+│  │     ├─ layout/        <span class="c"># plot rect, margins, axis + legend boxes</span>
+│  │     ├─ guide/         <span class="c"># axes, grid, legend, title → marks</span>
+│  │     ├─ scene/         <span class="c"># Mark, Scene, hit-test index</span>
+│  │     ├─ theme/         <span class="c"># tokens: palette, fonts, spacing</span>
+│  │     └─ charts/
+│  │        ├─ line.rs
+│  │        └─ histogram.rs
+│  ├─ wasmchart-render/    <span class="c"># Renderer trait; features: canvas,</span>
+│  │  │                    <span class="c">#   wgpu (WebGPU + WebGL2), svg</span>
+│  │  └─ shaders/          <span class="c"># WGSL, translated for WebGL2</span>
+│  └─ wasmchart-wasm/      <span class="c"># one export per chart, built twice:</span>
+│                          <span class="c">#   canvas.wasm and gpu.wasm</span>
+├─ packages/
+│  ├─ api/                 <span class="c"># private: the shared TS API, element</span>
+│  ├─ canvas/              <span class="c"># @wasmchart/canvas: api + canvas.wasm</span>
+│  ├─ gpu/                 <span class="c"># @wasmchart/gpu: api + gpu.wasm</span>
+│  ├─ conformance/         <span class="c"># one test suite run on both packages</span>
+│  ├─ vite-plugin/         <span class="c"># @wasmchart/vite-plugin: wasm trimming</span>
+│  ├─ webpack-plugin/      <span class="c"># @wasmchart/webpack-plugin</span>
+│  ├─ esbuild-plugin/      <span class="c"># @wasmchart/esbuild-plugin</span>
+│  ├─ cli/                 <span class="c"># wasmchart trim, for Turbopack builds</span>
+│  ├─ trim/                <span class="c"># private: shared Binaryen trim step</span>
+│  ├─ react/               <span class="c"># post-MVP wrappers</span>
+│  ├─ vue/
+│  └─ svelte/
+├─ examples/
+│  ├─ playground/          <span class="c"># Vite app, live spec editor</span>
+│  └─ smoke/               <span class="c"># vanilla, React, Vue, Svelte, Angular,</span>
+│                          <span class="c">#   Next.js, plain HTML via CDN</span>
+├─ tests/snapshots/        <span class="c"># SVG snapshots per chart</span>
+└─ .github/workflows/      <span class="c"># build, test, size budget</span></code></pre></div>
+</div>
+</section>
+
+<section class="band" id="frontends">
+<div class="in">
+<h2>One custom element reaches every front end; framework wrappers are sugar added later</h2>
+<p>Every major framework can render a standard custom element and pass it properties. So the MVP ships <code>createChart</code> for plain JavaScript and a <code>&lt;wasm-chart&gt;</code> element built on it, and that alone covers every stack below. Per-framework wrappers come after the MVP, to add idiomatic props, typed events and hooks.</p>
+<table class="stack">
+<thead><tr><th>Front end</th><th>In the MVP</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Plain JS or TS with a bundler</td><td><code>import { createChart, register, line }</code></td><td>Vite, webpack 5, Rollup and esbuild find the <code>.wasm</code> through <code>new URL(..., import.meta.url)</code>; Vite, webpack and esbuild trim it with their plugins</td></tr>
+<tr><td>Plain HTML, no build step</td><td><code>&lt;wasm-chart&gt;</code> via <code>auto.js</code> from a CDN</td><td>jsDelivr or unpkg; every chart registered; the loader fetches the full <code>.wasm</code> beside the script</td></tr>
+<tr><td>React</td><td><code>&lt;wasm-chart&gt;</code></td><td>React 19 sets properties and custom events on custom elements; React 18 needs a ref until <code>@wasmchart/react</code></td></tr>
+<tr><td>Vue 3</td><td><code>&lt;wasm-chart :spec&gt;</code></td><td>Mark the tag with <code>isCustomElement</code> in the compiler options</td></tr>
+<tr><td>Svelte</td><td><code>&lt;wasm-chart&gt;</code></td><td>Custom elements are supported without configuration</td></tr>
+<tr><td>Angular</td><td><code>&lt;wasm-chart [spec]&gt;</code></td><td>Add <code>CUSTOM_ELEMENTS_SCHEMA</code> to the component; trim with the esbuild plugin through <code>@angular-builders/custom-esbuild</code></td></tr>
+<tr><td>Next.js, Nuxt, SvelteKit</td><td>Import is safe on the server</td><td>Nothing touches <code>window</code> at import; charts draw after hydration. Nuxt and SvelteKit trim with the Vite plugin; Next.js trims with the webpack plugin, or with <code>wasmchart trim</code> after a Turbopack build</td></tr>
+</tbody>
+</table>
+<div class="two" style="margin-top:20px">
+<div>
+<h3>How the wasm file loads</h3>
+<ul>
+<li>One shared, lazy instance per page, started by the first chart</li>
+<li><code>createChart</code> returns its handle at once and draws when wasm is ready, so calling <code>init()</code> is optional</li>
+<li><code>init({ wasm })</code> accepts a URL, <code>Response</code> or <code>ArrayBuffer</code> for self-hosting and unusual bundlers</li>
+<li>Compiled with streaming instantiation when the server sends <code>application/wasm</code>, with a fallback when it does not</li>
+<li>Sites with a strict content security policy need <code>'wasm-unsafe-eval'</code> in <code>script-src</code>; the docs say so up front</li>
+</ul>
+</div>
+<div>
+<h3>Proving it works everywhere</h3>
+<p>The <code>examples/smoke</code> folder holds one tiny app per row of the table. CI builds each one against freshly packed copies of both packages, with and without the trimming plugin where it applies, and checks with Playwright that the charts draw and that trimmed files contain only the registered charts. A change that breaks any bundler or framework fails the build before it reaches npm.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="pipeline">
+<div class="in">
+<h2>Every chart runs the same eight-stage pipeline; only two stages are chart-specific</h2>
+<p>The SDK hands the engine a spec, which flows through shared stages to a render-agnostic scene. A chart type supplies its own transform and its own marks. Scales, layout, axes, legends, renderers and hit-testing are written once and reused by every chart that follows.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 760 330" role="img" aria-label="Pipeline: spec, validate, ingest, transform, scales, layout, marks, render. Transform and marks are chart-specific; the rest are shared. Pointer events hit-test the scene and return chart events to the SDK." style="min-width:620px">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="20" y="20" width="160" height="62"/><text class="t" x="34" y="46">1 Spec</text><text class="s" x="34" y="66">JSON from the SDK</text>
+<rect class="box" x="207" y="20" width="160" height="62"/><text class="t" x="221" y="46">2 Validate</text><text class="s" x="221" y="66">serde + path errors</text>
+<rect class="box" x="394" y="20" width="160" height="62"/><text class="t" x="408" y="46">3 Ingest</text><text class="s" x="408" y="66">columns into DataSet</text>
+<rect class="ac" x="580" y="20" width="160" height="62"/><text class="t w" x="594" y="46">4 Transform</text><text class="w" x="594" y="66" style="font-size:11.5px">bin · sort · downsample</text>
+<rect class="box" x="580" y="128" width="160" height="62"/><text class="t" x="594" y="154">5 Scales</text><text class="s" x="594" y="174">domain → pixels, ticks</text>
+<rect class="box" x="394" y="128" width="160" height="62"/><text class="t" x="408" y="154">6 Layout</text><text class="s" x="408" y="174">plot rect, axes, legend</text>
+<rect class="ac" x="207" y="128" width="160" height="62"/><text class="t w" x="221" y="154">7 Marks</text><text class="w" x="221" y="174" style="font-size:11.5px">rects, paths → Scene</text>
+<rect class="box" x="20" y="128" width="160" height="62"/><text class="t" x="34" y="154">8 Render</text><text class="s" x="34" y="174">GPU + DOM text, or SVG</text>
+<path class="ln" d="M180 51H203" marker-end="url(#a3)"/><path class="ln" d="M367 51H390" marker-end="url(#a3)"/><path class="ln" d="M554 51H576" marker-end="url(#a3)"/>
+<path class="ln" d="M660 82V124" marker-end="url(#a3)"/>
+<path class="ln" d="M580 159H558" marker-end="url(#a3)"/><path class="ln" d="M394 159H371" marker-end="url(#a3)"/><path class="ln" d="M207 159H184" marker-end="url(#a3)"/>
+<text x="670" y="108">domains</text>
+<rect class="pn" x="20" y="244" width="720" height="62"/>
+<text class="t" x="34" y="270">Interaction loop (in the SDK and core)</text>
+<text x="34" y="292">pointer move → SDK → core.hit_test(x, y) on Scene index → ChartEvent { series, index, datum } → tooltip</text>
+<path class="lr" d="M287 190V240" marker-end="url(#a3)"/><text x="297" y="222" style="fill:var(--red)">scene index</text>
+<rect class="ac" x="460" y="212" width="14" height="14"/><text x="482" y="224">chart-specific, implemented per chart</text>
+</svg>
+</div>
+<figcaption>Data updates re-enter at stage 3 and skip parsing; a resize re-enters at stage 6 and skips the transform.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="gpu">
+<div class="in">
+<h2>In the GPU package, shapes go to the GPU in a few batched draw calls; text and hover stay off it</h2>
+<p>The Canvas2D renderer draws the scene's shapes directly. The GPU renderer needs more, so this section covers it. The core still hands over a scene with no backend in it. The renderer sorts its marks by kind into instance buffers, so a chart costs a handful of draw calls whether it holds a hundred points or a million. <code>wgpu</code> gives both backends from one Rust codebase and one set of WGSL shaders: at startup it asks the browser for a WebGPU adapter and uses WebGL2 when there is none.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 760 310" role="img" aria-label="Render stage: the scene's shape marks are batched into instance buffers and drawn with WebGPU, or WebGL2 when no WebGPU adapter exists; text marks become a DOM label layer; hover uses a CPU hit-test index and never reads from the GPU." style="min-width:620px">
+<defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="ac" x="20" y="120" width="140" height="70"/><text class="t w" x="34" y="150">Scene</text><text class="w" x="34" y="170" style="font-size:11.5px">from the core</text>
+<rect class="box" x="210" y="20" width="160" height="62"/><text class="t" x="224" y="46">Batcher</text><text class="s" x="224" y="66">group marks by kind</text>
+<rect class="pn" x="410" y="20" width="160" height="62"/><text class="t" x="424" y="46">Instance buffers</text><text class="s" x="424" y="66">rects · segments · points</text>
+<rect class="box" x="610" y="8" width="130" height="40"/><text class="t" x="624" y="33">WebGPU</text>
+<rect class="dash" x="610" y="58" width="130" height="40"/><text class="t" x="624" y="83">WebGL2</text>
+<rect class="pn" x="410" y="134" width="330" height="62"/><text class="t" x="424" y="160">DOM label layer</text><text class="s" x="424" y="180">positioned spans: crisp, selectable, read by screen readers</text>
+<rect class="pn" x="410" y="236" width="330" height="62"/><text class="t" x="424" y="262">Hit-test index on the CPU</text><text class="s" x="424" y="282">hover and click never read back from the GPU</text>
+<path class="ln" d="M160 140L206 60" marker-end="url(#a4)"/><text x="122" y="96">shapes</text>
+<path class="ln" d="M370 51H406" marker-end="url(#a4)"/>
+<path class="ln" d="M570 40L606 30" marker-end="url(#a4)"/><path class="ln" d="M570 62L606 74" marker-end="url(#a4)"/>
+<text class="s" x="612" y="116">fallback if no adapter</text>
+<path class="ln" d="M160 165H406" marker-end="url(#a4)"/><text x="230" y="157">text marks</text>
+<path class="ln" d="M160 180L406 262" marker-end="url(#a4)"/><text x="230" y="244">mark geometry</text>
+</svg>
+</div>
+<figcaption>Only the top row touches the GPU. Labels and interaction work the same on both backends.</figcaption>
+</figure>
+<div class="cols" style="margin-top:24px">
+<div><h3>Text</h3><p>Drawing text on a GPU needs glyph atlases and its own layout code. A chart has around a hundred labels, so the SDK places them as DOM spans over the canvas instead. They match the page's fonts and are crisp at any zoom.</p></div>
+<div><h3>Lines</h3><p>Thick lines, joins and dashes are drawn as instanced quads in a shader. Four-times multisampling smooths edges, and axes and gridlines snap to device pixels so they stay sharp.</p></div>
+<div><h3>Many charts per page</h3><p>WebGPU charts share one device, each with its own canvas context. WebGL2 charts share one offscreen context and hand each finished frame to their canvas with <code>transferToImageBitmap</code>, because browsers cap live WebGL contexts, often at around 16.</p></div>
+<div><h3>Startup and device loss</h3><p>The device is requested once per page, asynchronously; <code>createChart</code> already returns at once and draws when ready. If the driver resets, the renderer rebuilds its resources and redraws from the last scene, which the core keeps.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="extend">
+<div class="in two">
+<div>
+<h2>A new chart type is one trait implementation, one wasm export and one JS chart object</h2>
+<p><code>ChartKind</code> is the only contract a chart fulfils. It turns its typed spec into derived data, tells the shared scales what domains it needs, then emits marks into the plot rectangle the layout stage gives it.</p>
+<p>In the browser there is no central <code>match</code> over every chart, since that would keep every chart reachable and defeat trimming. Instead each chart gets its own wasm export, which runs the generic pipeline for that one type, and a matching JavaScript chart object that apps register. The <code>ChartSpec</code> enum remains, but only for generating the TypeScript spec types and for native tests and SVG snapshots.</p>
+<p>Renderers only know about <code>Mark</code>. A new chart that draws rectangles, paths, points and text needs no renderer changes at all; points are drawn on the GPU as instanced quads with a circle computed in the shader, not as tessellated paths; a new mark kind such as <code>Arc</code> for pie charts is added once and every renderer gains it.</p>
+<p>Text width is needed for layout before drawing, so it comes through a <code>TextMeasure</code> trait: <code>measureText</code> on a hidden 2D context in the browser (metrics only; nothing is drawn with it), a fixed font-metrics table in native tests so snapshots are deterministic.</p>
+</div>
+<div>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code><span class="c">// wasmchart-core/src/charts/mod.rs</span>
+pub trait ChartKind {
+    type Spec: DeserializeOwned + Validate;
+    type Derived;
+
+    <span class="c">/// Data space: binning, sorting, stacking.</span>
+    fn transform(spec: &amp;Self::Spec, data: &amp;DataSet)
+        -&gt; Result&lt;Self::Derived, ChartError&gt;;
+
+    <span class="c">/// What the shared x and y scales must cover.</span>
+    fn domains(spec: &amp;Self::Spec, d: &amp;Self::Derived) -&gt; Domains;
+
+    <span class="c">/// Pixel space: geometry inside the plot rect.</span>
+    fn marks(spec: &amp;Self::Spec, d: &amp;Self::Derived,
+             cx: &amp;MarkCtx) -&gt; Vec&lt;Mark&gt;;
+
+    fn legend(_: &amp;Self::Spec) -&gt; Option&lt;Legend&gt; { None }
+}
+
+#[derive(Deserialize, Tsify)]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub enum ChartSpec {
+    Line(LineSpec),
+    Histogram(HistogramSpec),
+    <span class="c">// Bar(BarSpec), Scatter(ScatterSpec), ...</span>
+} <span class="c">// for TS types and native tests, not browser dispatch</span></code></pre></div>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code><span class="c">// wasmchart-wasm/src/charts.rs: one export per chart</span>
+#[wasm_bindgen]
+pub fn line_build(h: &amp;mut Handle, spec: JsValue) -&gt; Result&lt;(), JsError&gt; {
+    h.build::&lt;Line&gt;(spec) <span class="c">// generic pipeline, one copy per chart</span>
+}
+#[wasm_bindgen]
+pub fn histogram_build(h: &amp;mut Handle, spec: JsValue) -&gt; Result&lt;(), JsError&gt; {
+    h.build::&lt;Histogram&gt;(spec)
+}
+
+<span class="c">// packages/api/src/charts/line.ts</span>
+export const line = defineChart('line', (wasm) =&gt; wasm.line_build);</code></pre></div>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code><span class="c">// wasmchart-core/src/scene/mod.rs</span>
+pub enum Mark {
+    Rect { rect: Rect, style: Fill, hit: Option&lt;HitRef&gt; },
+    Path { pts: Vec&lt;Pt&gt;, curve: Curve, style: Stroke,
+           hit: Option&lt;HitRef&gt; },
+    Line { a: Pt, b: Pt, style: Stroke },
+    Point { at: Pt, radius: f32, style: Fill, hit: Option&lt;HitRef&gt; },
+    Text { at: Pt, text: String, font: Font, anchor: Anchor },
+}
+
+pub trait Renderer {
+    <span class="c">/// GPU renderers batch marks by kind into instance</span>
+    <span class="c">/// buffers: one draw call for all rects, one for all</span>
+    <span class="c">/// line segments. Text marks go to the DOM label layer.</span>
+    fn render(&amp;mut self, scene: &amp;Scene, size: Size, dpr: f32);
+}
+
+pub trait TextMeasure {
+    fn width(&amp;self, text: &amp;str, font: &amp;Font) -&gt; f32;
+}</code></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="api">
+<div class="in">
+<h2>Developers write a declarative spec, then hold a handle for updates</h2>
+<p>The spec describes what to draw; the handle covers the lifecycle a real app needs: fast data updates, partial spec changes, resize, events, export and teardown. Data is columnar. Typed arrays cross into wasm memory with one copy; arrays of row objects are accepted for convenience and converted to columns in the SDK before crossing.</p>
+<div class="two">
+<div>
+<h3>TypeScript · line chart</h3>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>import { createChart, register, line, histogram }
+  from '@wasmchart/canvas'; <span class="c">// or '@wasmchart/gpu'</span>
+
+register(line, histogram);
+
+const chart = createChart(el, {
+  type: 'line',
+  title: 'p95 latency',
+  x: { field: 't', scale: 'time' },
+  y: { field: 'ms', label: 'ms', zero: true },
+  series: [
+    { id: 'api', name: 'API', data: { t, ms: apiMs } },
+    { id: 'db',  name: 'DB',  data: { t, ms: dbMs } },
+  ],
+  curve: 'monotone',
+});
+
+chart.on('hover', (e) =&gt; tooltip(e.datum, e.point));
+chart.setData('api', { t: t2, ms: ms2 }); <span class="c">// no re-parse</span>
+chart.update({ y: { scale: 'log' } });   <span class="c">// partial merge</span>
+const svg = chart.toSVG();               <span class="c">// same scene</span>
+chart.destroy();</code></pre></div>
+</div>
+<div>
+<h3>TypeScript · histogram</h3>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>createChart(el, {
+  type: 'histogram',
+  data: { values: responseTimes }, <span class="c">// Float64Array | number[]</span>
+  bins: { method: 'freedman-diaconis' },
+  <span class="c">// or { count: 30 } | { width: 5 } | { thresholds: [...] }</span>
+  x: { label: 'Response time (ms)' },
+  y: { label: 'Requests', normalize: 'count' },
+  <span class="c">// 'count' | 'density' | 'percent'</span>
+});</code></pre></div>
+<h3>HTML or any framework · custom element</h3>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>&lt;script type="module"
+  src="https://cdn.jsdelivr.net/npm/@wasmchart/canvas/auto.js"&gt;
+&lt;/script&gt;
+
+&lt;wasm-chart id="lat" style="height:320px"&gt;&lt;/wasm-chart&gt;
+
+&lt;script type="module"&gt;
+  const el = document.getElementById('lat');
+  el.spec = { type: 'histogram', data: { values },
+              bins: { count: 30 } };
+  el.addEventListener('chart-hover', (e) =&gt; show(e.detail));
+&lt;/script&gt;</code></pre></div>
+<p class="note"><code>auto.js</code> registers every chart and the element. The element is a thin shell over <code>createChart</code>. Setting <code>spec</code> replaces the whole spec, and keys left out return to their defaults, because React, Vue and Angular pass a complete spec on every render; <code>chart.update(partial)</code> still merges. An unchanged spec is a no-op, typed arrays are compared by identity rather than copied again, and data set through <code>data</code> survives a spec replacement unless the new spec brings its own. <code>data</code> calls <code>setData</code>, removal calls <code>destroy</code>, and handle events re-fire as DOM <code>CustomEvent</code>s.</p>
+<h3>Handle surface</h3>
+<p class="note"><code>update(partial)</code> · <code>setData(seriesId, columns)</code> · <code>resize()</code> (automatic via ResizeObserver) · <code>on(event, fn)</code> for <code>hover</code>, <code>leave</code>, <code>click</code> · <code>toSVG()</code> · <code>destroy()</code> · <code>backend</code>. Package level: <code>register(...charts)</code>, <code>init(options)</code>, <code>isSupported()</code>, <code>defineElement(name)</code>, plus one named export per chart. Invalid specs throw <code>ChartSpecError</code> with a path, such as <code>series[1].data.ms: length 99, expected 100</code>.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="mvp">
+<div class="in">
+<h2>The two MVP charts exercise every shared stage between them</h2>
+<p>A line chart forces continuous and time scales, multiple series, a legend and path hit-testing. A histogram forces a real statistical transform and rectangle marks. Together they leave no shared stage untested before chart three arrives.</p>
+<div class="cols">
+<div><h3>Line chart, in the MVP</h3><ul>
+<li>One or many series, each with its own colour from the theme</li>
+<li>Linear, log and time x scales, local time by default or UTC with <code>utc: true</code>; linear and log y</li>
+<li>Curves: linear, step, monotone</li>
+<li><code>NaN</code> or <code>null</code> breaks the line instead of drawing to zero</li>
+<li>Optional point markers, legend, gridlines</li>
+<li>Nearest-x hover across all series</li>
+</ul></div>
+<div><h3>Histogram, in the MVP</h3><ul>
+<li>Bin by count, width, explicit thresholds, or rule: Sturges, Scott, Freedman–Diaconis</li>
+<li>Y as count, density or percent</li>
+<li>Bins are half-open <code>[a, b)</code>, last bin closed</li>
+<li>Non-finite values dropped and reported in a warning</li>
+<li>Hover returns bin edges and count</li>
+</ul></div>
+<div><h3>Shared, in the MVP</h3><ul>
+<li>Axes with nice ticks and number and date formatting</li>
+<li>Title, legend, gridlines, theme tokens, light and dark presets</li>
+<li>Both packages: Canvas2D, and WebGPU with WebGL2 fallback, sharp at any device pixel ratio</li>
+<li>Labels and titles as a DOM text layer</li>
+<li>SVG export from the same scene</li>
+<li>Canvas gets <code>role="img"</code> and an <code>aria-label</code> from the title</li>
+<li><code>&lt;wasm-chart&gt;</code> custom element</li>
+<li>Warnings via <code>console.warn</code> in every build, with a stable code such as <code>[wasmchart W001]</code>, shown once per chart per message, and <code>init({ warnings: false })</code> to silence them</li>
+<li>Chart registration, the <code>auto</code> entry, trimming plugins for Vite, webpack and esbuild, and <code>wasmchart trim</code> for Turbopack</li>
+</ul></div>
+<div><h3>Not in the MVP</h3><ul>
+<li>Zoom, pan, brushing</li>
+<li>Animations and transitions</li>
+<li>GPU compute and worker rendering</li>
+<li>React, Vue, Svelte and Angular wrappers (the custom element covers them until then)</li>
+<li>Stacked or grouped histograms</li>
+</ul></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="choices">
+<div class="in">
+<h2>Fifteen decisions shape the scaffold</h2>
+<table class="stack">
+<thead><tr><th>Decision</th><th>Choice</th><th>Why</th><th>Revisit when</th></tr></thead>
+<tbody>
+<tr><td>Packaging</td><td class="pick">Two npm packages with one API; Rust crates stay private</td><td>Web front ends are the only audience; developers pick a renderer by import and can swap without code changes</td><td>Rust front-end users ask for it: publish the core crate</td></tr>
+<tr><td>Framework support</td><td class="pick"><code>&lt;wasm-chart&gt;</code> custom element in the MVP, wrappers after</td><td>One element works in every framework and in plain HTML</td><td>A framework's users find the element awkward: ship its wrapper</td></tr>
+<tr><td>Wasm loading</td><td class="pick">Lazy shared instance via <code>import.meta.url</code>, overridable in <code>init</code></td><td>Works in modern bundlers and from a CDN; safe to import on the server</td><td>A popular bundler cannot resolve it: add a build with the wasm inlined</td></tr>
+<tr><td>Rendering</td><td class="pick"><code>canvas</code>: Canvas2D. <code>gpu</code>: WebGPU, WebGL2 fallback. SVG export in both</td><td>Canvas2D is small and fits most charts; the GPU build keeps million-point series fast and opens GPU compute later; SVG keeps exports and deterministic snapshots</td><td>Not expected</td></tr>
+<tr><td>API parity</td><td class="pick">One TS source, one Rust core, one conformance suite, released together</td><td>Swapping packages must never change behaviour or the API version</td><td>Not expected</td></tr>
+<tr><td>Bundle splitting</td><td class="pick">One file per renderer, trimmed per app at build time</td><td>Per-chart files would each repeat the shared core; trimming one file removes unused charts without that cost</td><td>Not expected</td></tr>
+<tr><td>Chart registration</td><td class="pick"><code>register(line)</code> with named chart exports; <code>auto</code> entry registers all</td><td>Lets bundlers see which charts are used, the basis for trimming; the same pattern Chart.js uses</td><td>Users find it tedious: lead the docs with <code>auto</code> and trimming as an extra step</td></tr>
+<tr><td>Wasm trimming</td><td class="pick">Vite, webpack and esbuild plugins, plus a post-build <code>wasmchart trim</code> for Turbopack, all running the same Binaryen dead-code removal</td><td>Works from npm with no Rust toolchain on every bundler the smoke apps cover; optional, so a missing step never breaks an app</td><td>wasm-bindgen glue cannot tolerate removed exports: generate per-chart glue ourselves</td></tr>
+<tr><td>GPU library</td><td class="pick"><code>wgpu</code></td><td>Both backends from one API and one set of WGSL shaders, with the backend picked at runtime</td><td>The GPU build measured in M0 is too large: write a thin GPU renderer in TypeScript fed by scene buffers from wasm</td></tr>
+<tr><td>Text</td><td class="pick">DOM label layer over the canvas</td><td>Crisp, accessible and styleable, with no glyph atlas to build</td><td>Charts need thousands of labels: add GPU text with a glyph atlas</td></tr>
+<tr><td>Data boundary</td><td class="pick">Spec as JSON via serde-wasm-bindgen; numbers as Float64Array columns</td><td>Config is small and flexible; data is large and copied once into wasm memory</td><td>Profiles show the copy matters: expose views into wasm memory</td></tr>
+<tr><td>DOM ownership</td><td class="pick">SDK owns DOM, resize, events, tooltip</td><td>Keeps wasm small and lets tooltips be styled with plain CSS</td><td>Not expected</td></tr>
+<tr><td>Chart dispatch</td><td class="pick">One wasm export per chart, generic over <code>ChartKind</code>; trait object after build</td><td>No central <code>match</code> keeps every chart reachable, so unused charts can be removed</td><td>Third parties need to add chart types without forking</td></tr>
+<tr><td>Type source</td><td class="pick">Rust spec structs, TS types generated by tsify</td><td>One source of truth; SDK types cannot drift</td><td>Generated types read poorly in editors</td></tr>
+<tr><td>Threading</td><td class="pick">Main thread only</td><td>Simplest path to a working MVP</td><td>Transforms block input: move to a worker with OffscreenCanvas</td></tr>
+</tbody>
+</table>
+<h3>Quality budgets enforced in CI</h3>
+<p class="note">Targets to set now and measure from M1; none of these are measured yet.</p>
+<div class="bud">
+<div><span>canvas.wasm, gzipped</span><div class="bar"><i style="width:40%"></i><span>under 150 KB with every chart</span></div></div>
+<div><span>Trimmed to one chart</span><div class="bar"><i style="width:30%"></i><span>full size minus the other charts' measured share</span></div></div>
+<div><span>gpu.wasm, gzipped</span><div class="bar"><i style="width:100%"></i><span>measured in M0 with wgpu, then capped</span></div></div>
+<div><span>First draw, 10k-point line</span><div class="bar"><i style="width:45%"></i><span>under 16 ms in both packages</span></div></div>
+<div><span>Redraw, 1M-point line</span><div class="bar"><i style="width:45%"></i><span>under 16 ms on WebGPU and WebGL2</span></div></div>
+<div><span>Bin 1M values</span><div class="bar"><i style="width:70%"></i><span>under 50 ms</span></div></div>
+</div>
+<h3>Testing layers</h3>
+<p>Native <code>cargo test</code> for scales, ticks, binning and layout maths; SVG snapshot tests with <code>insta</code> for every chart and option; <code>wasm-bindgen-test</code> in headless Chrome, Firefox and WebKit for the boundary; Playwright runs over the playground and every smoke app for rendering and framework compatibility. In CI, headless Chrome draws with software GPU adapters; the conformance suite runs every visual test three times, on Canvas2D, on WebGPU, and with WebGPU switched off to force WebGL2, and each is compared with its SVG snapshot within a small pixel tolerance.</p>
+</div>
+</section>
+
+<section class="band" id="plan">
+<div class="in">
+<h2>Six milestones from empty folder to a 0.1 release</h2>
+<div class="steps">
+<div class="st"><span class="m">M0</span><div><b>Scaffold</b><br>Cargo and npm workspaces, the two wasm builds, <code>wgpu</code> set up with both backends, the shared API with a loader per package, Vite playground with a package switch, CI</div><div class="d">Done when the same <code>createChart</code> call clears a canvas through Canvas2D, WebGPU and forced WebGL2; both gzipped sizes are measured and the budgets set; both packed packages import in a Node SSR check; and a spike shows Binaryen can remove a dummy chart export from the wasm-bindgen output without breaking the glue</div></div>
+<div class="st"><span class="m">M1</span><div><b>Shared pipeline</b><br>DataSet and columns, linear, log, time and band scales, nice ticks, layout, axes, grid, Scene, Canvas2D renderer, GPU renderer with batching, multisampling and line joins, shared DOM label layer, SVG renderer, theme tokens, conformance suite</div><div class="d">Done when an empty chart with axes looks the same on Canvas2D, WebGPU, WebGL2 and in an SVG snapshot</div></div>
+<div class="st"><span class="m">M2</span><div><b>Line chart</b><br>Multi-series, gaps, three curves, legend, time axis formatting</div><div class="d">Done when the line snapshots pass in both packages and the GPU package redraws a 1M-point series within budget on WebGPU and WebGL2</div></div>
+<div class="st"><span class="m">M3</span><div><b>Histogram</b><br>All bin methods, count, density and percent, rect marks</div><div class="d">Done when bin counts match a reference implementation on test datasets</div></div>
+<div class="st"><span class="m">M4</span><div><b>SDK lifecycle, interaction, element and trimming</b><br><code>update</code>, <code>setData</code>, auto-resize, <code>destroy</code>, hover hit-testing, tooltip, <code>toSVG</code>, error paths, accessibility labels, recovery from a lost GPU device, the <code>&lt;wasm-chart&gt;</code> element, <code>register</code> and the <code>auto</code> entry, Vite, webpack and esbuild plugins, <code>wasmchart trim</code> for Turbopack</div><div class="d">Done when a playground page can stream data, resize and hover without leaks, through both <code>createChart</code> and the element, and a line-only build is smaller than the full build by the histogram's measured share</div></div>
+<div class="st"><span class="m">M5</span><div><b>Harden and publish 0.1</b><br>Docs site with live examples, size and speed budgets in CI, browser tests, smoke apps for every front end against both packages, a run on a browser without WebGPU, publish both packages, the three plugins and the CLI to npm together</div><div class="d">Done when every smoke app, from plain HTML to Next.js, installs either published package and draws both charts; swapping the import changes nothing else; and Vite, webpack, esbuild, Angular and Next.js with Turbopack builds all ship trimmed files</div></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="next">
+<div class="in">
+<h2>After the MVP, charts arrive in waves ordered by what they reuse</h2>
+<div class="two">
+<div>
+<h3>Recipe for each new chart</h3>
+<ol>
+<li>Add <code>charts/&lt;name&gt;.rs</code> implementing <code>ChartKind</code></li>
+<li>Add a <code>&lt;name&gt;_build</code> wasm export and a <code>ChartSpec</code> variant</li>
+<li>Add the JS chart object with <code>defineChart</code> and export it from the API</li>
+<li>Rebuild; the TS types regenerate for both packages</li>
+<li>Add a playground page, SVG snapshots and conformance cases, which run on both packages</li>
+</ol>
+<p>Scales, axes, legend, layout, renderers, events and the trimming plugins need no changes unless the chart needs a new mark kind. Apps that do not register the new chart do not pay for it.</p>
+</div>
+<div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))">
+<div><h3>Wave 1 · existing marks</h3><ul><li>Bar, grouped and stacked</li><li>Area and stacked area</li><li>Scatter</li></ul></div>
+<div><h3>Wave 2 · one new piece each</h3><ul><li>Pie and donut: <code>Arc</code> mark</li><li>Heatmap: colour scales</li><li>Box plot: quantile transform</li></ul></div>
+<div><h3>Capabilities</h3><ul><li>Zoom, pan, brush</li><li>Transitions</li><li>LTTB downsampling</li><li>GPU compute for binning and aggregation</li><li>Worker rendering</li><li>React, Vue, Svelte and Angular wrappers</li></ul></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="open">
+<div class="in">
+<h2>Decisions settled, with one left for after M0</h2>
+<p class="note">Settled by the owner on 11 December 2026. The repository's <code>docs/decisions.md</code> is the source of truth where it and this page differ.</p>
+<ol class="q">
+<li><b>Engine language.</b> Rust compiled to wasm. The M0 TypeScript-versus-wasm benchmark is kept as a measurement for the record, not a gate.</li>
+<li><b>Names.</b> Keep the placeholders: <code>@wasmchart/canvas</code>, <code>@wasmchart/gpu</code>, the three plugins, <code>@wasmchart/cli</code> with the <code>wasmchart</code> command, and the <code>&lt;wasm-chart&gt;</code> tag. npm availability is checked at publish time.</li>
+<li><b>License.</b> <code>MIT OR Apache-2.0</code>, with both license files in the repository and every published package.</li>
+<li><b>Browser baseline.</b> The last two stable versions of Chrome, Edge, Firefox and Safari, including iOS Safari. WebAssembly, WebGL2, custom elements, ResizeObserver and OffscreenCanvas are required; WebGPU is used where present, never required.</li>
+<li><b>Time zones.</b> Time scales use local time by default; <code>utc: true</code> switches ticks and labels to UTC.</li>
+<li><b>Tooling.</b> pnpm workspaces and changesets, with one fixed version group for both packages, the three plugins and the CLI.</li>
+<li><b>Docs lead.</b> Docs and examples lead with <code>@wasmchart/canvas</code>; <code>@wasmchart/gpu</code> is recommended for large data.</li>
+<li><b>Wasm memory.</b> One wasm instance per page for the page's lifetime, with no reset when the last chart is destroyed. The docs say wasm memory keeps its peak size.</li>
+<li><b>Server-side SVG.</b> Not in the MVP. Importing either package on the server is safe, and that is all the MVP promises.</li>
+<li><b>Still open: GPU package size limit.</b> M0 measures the gzipped <code>gpu.wasm</code> with <code>wgpu</code>; the owner then sets the limit and decides whether <code>wgpu</code> stays.</li>
+<li><b>Still open, after the MVP: first framework wrapper.</b> React is the usual pick by user count.</li>
+</ol>
+</div>
+</section>
+
+<footer>Planning document only; no code has been written. Performance figures are targets, not measurements.</footer>
+
+<script>
+{
+  for (const b of document.querySelectorAll('.cp')) {
+    b.addEventListener('click', async () => {
+      const t = b.nextElementSibling.textContent;
+      try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Copy failed'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+  }
+}
+</script>
+</body>
+</html>
