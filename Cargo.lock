@@ -724,6 +724,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasmchart-bench"
+version = "0.0.0"
+dependencies = [
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "wasmchart-core"
 version = "0.0.0"
 

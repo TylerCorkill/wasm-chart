@@ -7,3 +7,4 @@ dist/
 *.tgz
 packages/*/wasm/
 reports/
+bench/ts-vs-wasm/wasm/
