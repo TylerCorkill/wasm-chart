@@ -89,7 +89,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { project: chromium-webgpu, engine: chromium, gating: false }
+          - { project: chromium-webgpu, engine: chromium, gating: true }
           - { project: chromium-webgl2, engine: chromium, gating: true }
           - { project: firefox, engine: firefox, gating: false }
           - { project: webkit, engine: webkit, gating: false }
