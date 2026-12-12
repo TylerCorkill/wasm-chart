@@ -213,6 +213,15 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(vite@8.4.1(esbuild@0.28.2)(yaml@2.9.1))
 
+  bench/ts-vs-wasm:
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      vite:
+        specifier: 8.4.1
+        version: 8.4.1(esbuild@0.28.2)(yaml@2.9.1)
+
   packages/api: {}
 
   packages/canvas:
@@ -228,6 +237,15 @@ importers:
       '@wasmchart/api':
         specifier: workspace:*
         version: link:../api
+
+  spikes/wgpu:
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.65.2
+        version: 1.65.2
+      vite:
+        specifier: 8.4.1
+        version: 8.4.1(esbuild@0.28.2)(yaml@2.9.1)
 
 packages:
 

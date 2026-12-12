@@ -11,3 +11,6 @@ use wasm_bindgen::prelude::*;
 pub fn version() -> String {
     wasmchart_core::VERSION.to_string()
 }
+
+#[cfg(feature = "gpu")]
+mod spike_gpu;
