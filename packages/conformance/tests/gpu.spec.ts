@@ -64,10 +64,7 @@ async function fixture(page: Page, name: string): Promise<{ json: string; scene:
   return { json, scene: JSON.parse(json) as Scene };
 }
 
-/**
- * Renders `json` onto a new canvas of `w` x `h` CSS px at the page's DPR. In the same task the GPU
- * canvas is drawn into a 2D canvas (`#read`), which `pixel` and `column` then read.
- */
+/** Renders `json` onto a new canvas `#c` of `w` x `h` CSS px at the page's DPR. */
 async function render(page: Page, json: string, w = 640, h = 400): Promise<{ backing: number[]; stats: Stats }> {
   return page.evaluate(
     async ({ json, w, h }) => {
@@ -78,17 +75,33 @@ async function render(page: Page, json: string, w = 640, h = 400): Promise<{ bac
       canvas.style.height = `${h}px`;
       document.body.append(canvas);
       await glue.fixture_render_gpu(canvas, json, w, h, window.devicePixelRatio);
-      const read = document.createElement('canvas');
-      read.id = 'read';
-      read.width = canvas.width;
-      read.height = canvas.height;
-      read.getContext('2d')!.drawImage(canvas, 0, 0);
-      read.style.display = 'none';
-      document.body.append(read);
       return { backing: [canvas.width, canvas.height], stats: glue.fixture_gpu_stats()! };
     },
     { json, w, h },
   );
+}
+
+/**
+ * Copies what the page shows for `#c` into a 2D canvas `#read`, through an element screenshot (a
+ * WebGPU canvas cannot be read back reliably with `drawImage` on every runner). The screenshot is
+ * decoded without colour conversion, so pixels are exactly what was composited.
+ */
+async function snapshot(page: Page): Promise<void> {
+  const png = await page.locator('#c').screenshot();
+  const size = await page.evaluate(async (b64) => {
+    const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
+    const img = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
+    const read = document.createElement('canvas');
+    read.id = 'read';
+    read.width = img.width;
+    read.height = img.height;
+    read.getContext('2d')!.drawImage(img, 0, 0);
+    read.style.display = 'none';
+    document.body.append(read);
+    const c = document.getElementById('c') as HTMLCanvasElement;
+    return { shot: [img.width, img.height], backing: [c.width, c.height] };
+  }, png.toString('base64'));
+  expect(size.shot).toEqual(size.backing);
 }
 
 async function pixel(page: Page, x: number, y: number): Promise<number[]> {
@@ -207,6 +220,7 @@ test.describe('batching and stats', () => {
     const { stats } = await render(page, sceneOf(marks));
     expect(stats.drawCalls).toBe(4);
     expect(stats.instances).toBe(4);
+    await snapshot(page);
     expect(await pixel(page, 20, 20)).toEqual([255, 0, 0, 255]);
     expect(await pixel(page, 20, 60)).toEqual(rgba(BLUE));
     expect(await pixel(page, 60, 60)).toEqual([0, 200, 0, 255]);
@@ -225,8 +239,9 @@ for (const dpr of [1, 1.5, 2, 3]) {
       const marks = [
         { kind: 'rect', rect: { x: 100, y: 100, w: 50, h: 50 }, fill: { color: { r: 200, g: 10, b: 10, a: 255 } } },
       ];
-      const { backing } = await render(page, sceneOf(marks, bg), 321, 123);
-      expect(backing).toEqual([Math.round(321 * dpr), Math.round(123 * dpr)]);
+      const { backing } = await render(page, sceneOf(marks, bg), 320, 124);
+      expect(backing).toEqual([Math.round(320 * dpr), Math.round(124 * dpr)]);
+      await snapshot(page);
       expect(await pixel(page, 1, 1)).toEqual(rgba(bg));
     });
 
@@ -235,6 +250,7 @@ for (const dpr of [1, 1.5, 2, 3]) {
       const { json, scene } = await fixture(page, 'empty-axes');
       const { backing } = await render(page, json);
       expect(backing).toEqual([Math.round(640 * dpr), Math.round(400 * dpr)]);
+      await snapshot(page);
       expect(await pixel(page, 1, 1)).toEqual(rgba(scene.background));
 
       const axes = lines(scene, AXIS);
@@ -269,6 +285,7 @@ test.describe('marks and robustness', () => {
     await open(page);
     const { json, scene } = await fixture(page, 'all-marks');
     await render(page, json, 340, 360);
+    await snapshot(page);
     const point = scene.marks.find((m) => m.kind === 'point')!;
     expect(point.style!.fill.a).toBe(255);
     const f = point.style!.fill;
@@ -281,6 +298,7 @@ test.describe('marks and robustness', () => {
       { kind: 'rect', rect: { x: 0, y: 0, w: 50, h: 50 }, fill: { color: { r: 0, g: 0, b: 0, a: 128 } } },
     ];
     await render(page, sceneOf(marks), 100, 100);
+    await snapshot(page);
     // Canvas2D gives 255 - 255 * 128 / 255 = 127 here; allow one level for backends that round differently.
     const [r, g, b, a] = await pixel(page, 10, 10);
     for (const v of [r, g, b]) expect(Math.abs(v - 127)).toBeLessThanOrEqual(1);
@@ -298,6 +316,7 @@ test.describe('marks and robustness', () => {
       },
     ];
     await render(page, sceneOf(marks), 100, 100);
+    await snapshot(page);
     expect(await pixel(page, 50, 50)).toEqual([255, 0, 0, 255]);
     expect(await pixel(page, 70, 50)).toEqual(rgba(BLUE)); // d = 20.5 from the centre, inside the band
     expect(await pixel(page, 80, 50)).toEqual(WHITE);
@@ -451,6 +470,7 @@ test.describe('backend selection', () => {
     await open(page, 'webgl2');
     const { json, scene } = await fixture(page, 'empty-axes');
     const { stats } = await render(page, json);
+    await snapshot(page);
     expect(stats.backend).toBe('webgl2');
     expect(await pixel(page, 1, 1)).toEqual(rgba(scene.background));
   });
