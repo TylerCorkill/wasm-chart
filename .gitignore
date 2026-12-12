@@ -7,3 +7,5 @@ dist/
 *.tgz
 packages/*/wasm/
 reports/
+playwright-report/
+test-results/

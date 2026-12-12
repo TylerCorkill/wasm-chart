@@ -1,0 +1,49 @@
+import { defineConfig } from '@playwright/test';
+
+// The single Playwright config for the repo (T1). Later tickets add specs and webServer
+// entries, never projects. Run `pnpm build` before `pnpm test:browser`.
+export default defineConfig({
+  testDir: '.',
+  testMatch: ['tests/browser/**/*.spec.ts', 'packages/*/tests/**/*.spec.ts', 'examples/**/tests/**/*.spec.ts'],
+  testIgnore: ['**/node_modules/**'],
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  use: { trace: 'retain-on-failure' },
+  projects: [
+    {
+      name: 'chromium-webgpu',
+      use: {
+        browserName: 'chromium',
+        channel: 'chromium',
+        // Software WebGPU adapter (SwiftShader through Vulkan). Without an adapter this lane
+        // is non-gating in CI (T1).
+        launchOptions: {
+          args: [
+            '--enable-unsafe-webgpu',
+            '--enable-features=Vulkan',
+            '--use-angle=swiftshader',
+            '--use-webgpu-adapter=swiftshader',
+          ],
+        },
+      },
+    },
+    {
+      name: 'chromium-webgl2',
+      use: {
+        browserName: 'chromium',
+        channel: 'chromium',
+        // WebGPU really unavailable, so the gpu package falls back to WebGL2.
+        launchOptions: { args: ['--disable-features=WebGPU', '--use-angle=swiftshader'] },
+      },
+    },
+    { name: 'firefox', use: { browserName: 'firefox' } },
+    { name: 'webkit', use: { browserName: 'webkit' } },
+  ],
+  webServer: [
+    {
+      command: 'pnpm smoke:serve',
+      url: 'http://localhost:4173',
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
+});
