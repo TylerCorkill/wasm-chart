@@ -4,6 +4,7 @@ import {
   createChartFactory,
   createLoader,
   defineChart,
+  defineElementFor,
   histogram,
   isSupported,
   line,
@@ -20,7 +21,10 @@ import {
   type DeepPartial,
   type InitOptions,
   type MakeHandle,
+  type WasmChartElement,
+  type WasmChartEventMap,
 } from '@wasmchart/api';
+import { PKG_ID } from './pkg-id';
 import { wrapGpuInit } from './gpu-init';
 import { gaveUp, loseDevice, watch, whenRecoveryChanges } from './recovery';
 
@@ -85,6 +89,16 @@ export const createChart: (el: HTMLElement, spec: ChartSpec) => Chart = /* @__PU
   testHooks: { loseDevice },
 });
 
+/**
+ * Defines the `<wasm-chart>` element (default tag `wasm-chart`) so a page can draw charts with a
+ * tag: set `el.spec` (and `el.data`) as JS properties. Importing `@wasmchart/gpu/element` does
+ * this for the default name. Does nothing on a server. If the name is already taken by another
+ * wasmchart package or library, it logs warning W060 and skips; pass another name to register
+ * under a different tag: `defineElement('my-chart')`. A warning printed while the entry is
+ * imported cannot be silenced with `init({ warnings: false })`: define under another name instead.
+ */
+export const defineElement = (name?: string): void => defineElementFor({ pkg: PKG_ID, createChart }, name);
+
 export {
   ChartSpecError,
   defineChart,
@@ -100,6 +114,8 @@ export {
   type DataInput,
   type DeepPartial,
   type InitOptions,
+  type WasmChartElement,
+  type WasmChartEventMap,
 };
 
 export type {

@@ -57,6 +57,13 @@ export default defineConfig({
       url: 'http://localhost:4174',
       reuseExistingServer: !process.env.CI,
     },
+    {
+      // The extracted `pnpm pack` tarballs, served as a CDN would (WART-42). Run `pnpm build` first.
+      command:
+        'node packages/conformance/scripts/prepare-static.mjs && node packages/conformance/scripts/static-server.mjs --root .static',
+      url: 'http://localhost:4180/',
+      reuseExistingServer: !process.env.CI,
+    },
     ...(process.env.WASMCHART_TURBOPACK === '1'
       ? [
           {

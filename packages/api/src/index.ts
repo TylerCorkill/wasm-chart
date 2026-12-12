@@ -25,6 +25,7 @@ export { getChart, register } from './registry';
 export { histogram } from './charts/histogram';
 export { line } from './charts/line';
 export { setWarningsEnabled, warn, warnPage, type WarningEntry } from './warn';
+export { defineElementFor, type ElementConfig, type WasmChartElement, type WasmChartEventMap } from './element';
 export { ChartSpecError } from './errors';
 export {
   extractData,

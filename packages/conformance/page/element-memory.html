@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>wasmchart element memory page</title>
+  </head>
+  <body style="margin: 0">
+    <wasm-chart id="el" style="width: 600px; height: 320px"></wasm-chart>
+    <script type="module">
+      // WART-42, on the X15 fixture page: a `<wasm-chart>` with one 10,000-point line series, and the
+      // steps the memory test repeats (a data update, a resize) with the wasm memory size read after
+      // each step. Test wasm (X7, X15), so the counters and `whenRendered` hooks exist.
+      // Query: `pkg=canvas|gpu` (default canvas). `window.memoryPage.ready` resolves once the first
+      // frame has drawn.
+      import '/packages/conformance/page/main.ts';
+
+      const N = 10_000;
+      const pkg = new URLSearchParams(location.search).get('pkg') === 'gpu' ? 'gpu' : 'canvas';
+      const el = document.getElementById('el');
+      const column = (seed) => Float64Array.from({ length: N }, (_, i) => Math.sin(i / 200 + seed) * 50 + (i % 7));
+      const xs = Float64Array.from({ length: N }, (_, i) => i);
+      let seed = 0;
+      let wide = true;
+      const whenRendered = () => el.chart[Symbol.for('wasmchart.test')].whenRendered();
+
+      window.memoryPage = {
+        ready: (async () => {
+          const m = await window.fixturePage.loadPackage(pkg);
+          await m.init({ wasm: `/packages/conformance/wasm/${pkg}.test.wasm` });
+          m.register(m.line, m.histogram);
+          await import(/* @vite-ignore */ `/packages/${pkg}/src/element.ts`);
+          el.spec = { type: 'line', x: { field: 't' }, y: { field: 'v' }, series: [{ id: 'a' }] };
+          el.data = { a: { t: xs, v: column(seed++) } };
+          await whenRendered();
+        })(),
+        /** A new same-length data object through `el.data`. */
+        async dataUpdate() {
+          el.data = { a: { t: xs, v: column(seed++) } };
+          await whenRendered();
+        },
+        /** Alternates the element's width between 600px and 400px. */
+        async resize() {
+          wide = !wide;
+          el.style.width = wide ? '600px' : '400px';
+          // The ResizeObserver reports in the frame after the change; its redraw is scheduled then.
+          for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+          await whenRendered();
+        },
+        whenRendered,
+        bytes: () => window.__wasmchartMemory.buffer.byteLength,
+        liveHandles: () => el.chart[Symbol.for('wasmchart.test')].counters().liveHandles,
+        counters: () => el.chart[Symbol.for('wasmchart.test')].counters(),
+        remove: () => el.remove(),
+      };
+    </script>
+  </body>
+</html>

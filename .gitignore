@@ -31,3 +31,4 @@ packages/cli/tests/.tmp/
 packages/cli/tests/fixtures/*/.next/
 packages/cli/tests/fixtures/*/next-env.d.ts
 packages/cli/tests/fixtures/*/tsconfig.tsbuildinfo
+.static/
