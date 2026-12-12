@@ -121,6 +121,7 @@ Vitest in `packages/trim/tests/` (X12), reading `packages/canvas/dist/canvas.was
 Choose the simplest option that meets the acceptance criteria and explain it in the PR description. Stop only if an acceptance criterion cannot be met at all; then leave the ticket blocked with a written note and move on (docs/decisions.md D12).
 
 ## Notes
+- Spike finding (WART-55, `docs/spikes/turbopack-trim.md`, question 6): the literal `wasmchart:chart:<type>` does NOT survive in a Turbopack or esbuild minified bundle (or in `dist/index.js`): the marker is the template `` `wasmchart:chart:${t}` `` with `"line"` passed separately, so `findUsedCharts`' regex finds nothing. Needs re-grooming: scan for `.<type>_build` accesses, or change the X4 marker so the literal is in the bundle.
 - Assumed: WART-6 is merged and `docs/spikes/trimming.md` exists (if its route differs, the spike wins); `canvas.test.wasm` comes from `pnpm build:wasm:test` locally and the `test-wasm` artifact in CI; twiggy pinned to the latest stable on the day work starts, binaryen copied from WART-4's root devDependency; `findUsedCharts` takes whole file contents as strings; gzip sizes use Node's zlib at default level and are only logged.
 - Plan "Chart trimming · How the trimming works"; known risk: wasm-bindgen glue tolerating removed exports (WART-6).
 
