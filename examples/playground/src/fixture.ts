@@ -1,6 +1,9 @@
 // The `?fixture=<name>` route (WART-22), for manual viewing of a committed scene fixture.
 // It imports the test glue directly (X15 style, not through `init({ wasm })`), so it needs
 // `pnpm build:wasm:test` first.
+import { labelsFromScene } from '../../../packages/api/src/labels/fromScene';
+import { LabelLayer } from '../../../packages/api/src/labels/layer';
+
 declare const __REPO_ROOT__: string;
 
 interface FixtureGlue {
@@ -20,7 +23,7 @@ function show(container: HTMLElement, text: string): void {
   container.replaceChildren(p);
 }
 
-/** Replaces the chart area with a 640x400 canvas showing `tests/fixtures/<name>.scene.json`. */
+/** Replaces the chart area with a 640x400 canvas showing `tests/fixtures/<name>.scene.json`, with its text marks as DOM labels over it. */
 export async function runFixture(
   container: HTMLElement,
   name: string,
@@ -53,7 +56,13 @@ export async function runFixture(
     canvas.id = 'fixture-canvas';
     canvas.style.width = '640px';
     canvas.style.height = '400px';
-    container.replaceChildren(canvas);
+    // The wrapper is the label layer's host (WART-23): labels sit over the canvas.
+    const wrapper = document.createElement('div');
+    wrapper.id = 'fixture-host';
+    wrapper.style.cssText = 'position: relative; width: 640px; height: 400px';
+    wrapper.append(canvas);
+    container.replaceChildren(wrapper);
+    new LabelLayer(wrapper).update(labelsFromScene(JSON.parse(json)));
     if (gpu) {
       // The backend follows the playground's WebGL2 option; it is read once, for this canvas.
       glue.set_gpu_backend_pref(gpuBackend);
