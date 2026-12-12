@@ -767,7 +767,7 @@ mod renderer {
                     let stroke = matches!(d.kind, Kind::Segment | Kind::Join);
                     // A stroke draw with no dashed instance runs the variant without dashes.
                     let solid = stroke && d.dash_batch.is_none();
-                    pass.set_pipeline(self.pipelines.get(d.kind, solid));
+                    pass.set_pipeline(self.pipelines.get(d.kind, solid, d.opaque));
                     pass.set_bind_group(0, &self.globals, &[]);
                     if stroke && !solid {
                         let table = d.dash_batch.unwrap_or(0) as usize;

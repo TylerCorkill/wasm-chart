@@ -23,6 +23,8 @@ pub struct Pipelines {
     pipelines: [wgpu::RenderPipeline; 4],
     solid_segment: wgpu::RenderPipeline,
     solid_join: wgpu::RenderPipeline,
+    opaque_segment: wgpu::RenderPipeline,
+    opaque_join: wgpu::RenderPipeline,
 }
 
 const fn attr(format: VertexFormat, offset: u64, shader_location: u32) -> VertexAttribute {
@@ -113,6 +115,7 @@ impl Pipelines {
             stride: usize,
             attrs: &'a [VertexAttribute],
             topology: PrimitiveTopology,
+            blend: bool,
         }
         let common = include_str!("../../shaders/common.wgsl");
         let module = |label: &str, source: String| {
@@ -153,7 +156,7 @@ impl Pipelines {
                     targets: &[Some(ColorTargetState {
                         format,
                         // The shaders output premultiplied colour.
-                        blend: Some(BlendState {
+                        blend: spec.blend.then_some(BlendState {
                             color: PREMULTIPLIED,
                             alpha: PREMULTIPLIED,
                         }),
@@ -204,6 +207,7 @@ impl Pipelines {
                     stride: RECT_STRIDE,
                     attrs: &rect_attrs,
                     topology: strip,
+                    blend: true,
                 }),
                 make(Spec {
                     label: "wasmchart segment",
@@ -214,6 +218,7 @@ impl Pipelines {
                     stride: SEGMENT_STRIDE,
                     attrs: &segment_attrs,
                     topology: strip,
+                    blend: true,
                 }),
                 make(Spec {
                     label: "wasmchart point",
@@ -224,6 +229,7 @@ impl Pipelines {
                     stride: POINT_STRIDE,
                     attrs: &point_attrs,
                     topology: strip,
+                    blend: true,
                 }),
                 make(Spec {
                     label: "wasmchart join",
@@ -234,6 +240,7 @@ impl Pipelines {
                     stride: JOIN_STRIDE,
                     attrs: &join_attrs,
                     topology: strip,
+                    blend: true,
                 }),
             ],
             // Solid strokes read no dash table, so they need only the globals group.
@@ -246,6 +253,7 @@ impl Pipelines {
                 stride: SEGMENT_STRIDE,
                 attrs: &segment_solid_attrs,
                 topology: strip,
+                blend: true,
             }),
             solid_join: make(Spec {
                 label: "wasmchart solid join",
@@ -256,13 +264,45 @@ impl Pipelines {
                 stride: JOIN_STRIDE,
                 attrs: &join_solid_attrs,
                 topology: strip,
+                blend: true,
+            }),
+            // Opaque solid strokes replace the target instead of blending over it: the same
+            // pixels (`a = 1` makes the blend a copy), without reading the target back. A
+            // million overlapping segments cost far less.
+            opaque_segment: make(Spec {
+                label: "wasmchart opaque segment",
+                module: &segment,
+                vs: "vs_solid",
+                fs: "fs_solid",
+                layout: &plain_layout,
+                stride: SEGMENT_STRIDE,
+                attrs: &segment_solid_attrs,
+                topology: strip,
+                blend: false,
+            }),
+            opaque_join: make(Spec {
+                label: "wasmchart opaque join",
+                module: &join,
+                vs: "vs_solid",
+                fs: "fs_solid",
+                layout: &plain_layout,
+                stride: JOIN_STRIDE,
+                attrs: &join_solid_attrs,
+                topology: strip,
+                blend: false,
             }),
         }
     }
 
     /// The pipeline for `kind`. With `solid`, segment and join draws get the variant that has no
-    /// dash support (no group 1); the other kinds have only one.
-    pub fn get(&self, kind: Kind, solid: bool) -> &wgpu::RenderPipeline {
+    /// dash support (no group 1); with `opaque` as well (every instance has alpha 1), the one
+    /// that does not blend. The other kinds have only one.
+    pub fn get(&self, kind: Kind, solid: bool, opaque: bool) -> &wgpu::RenderPipeline {
+        match (kind, solid && opaque) {
+            (Kind::Segment, true) => return &self.opaque_segment,
+            (Kind::Join, true) => return &self.opaque_join,
+            _ => {}
+        }
         match (kind, solid) {
             (Kind::Segment, true) => &self.solid_segment,
             (Kind::Join, true) => &self.solid_join,

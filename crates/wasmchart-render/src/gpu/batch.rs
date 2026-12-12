@@ -200,6 +200,8 @@ pub struct Draw {
     pub vertices: u32,
     /// Which 64-pattern dash table the draw reads; `None` when none of its instances is dashed.
     pub dash_batch: Option<u32>,
+    /// Every instance has alpha 1 (only tracked for strokes), so the draw may skip blending.
+    pub opaque: bool,
 }
 
 /// The packed instance data of a scene and the draws, in draw order.
@@ -254,7 +256,9 @@ impl Builder {
     fn flush_strokes(&mut self) {
         let segments = std::mem::take(&mut self.segments);
         for (batch, inst) in &segments {
-            self.push(Kind::Segment, *batch, 4, |o| inst.write(o));
+            self.push(Kind::Segment, *batch, 4, inst.color >> 24 == 255, |o| {
+                inst.write(o)
+            });
         }
         let joins = std::mem::take(&mut self.joins);
         // One polygon size for the whole run: the finest one any of its discs needs. A run
@@ -269,7 +273,9 @@ impl Builder {
         for (batch, inst) in &joins {
             let mut inst = *inst;
             inst.kind = (inst.kind & KIND_MASK) | sides << SIDES_SHIFT;
-            self.push(Kind::Join, *batch, vertices, |o| inst.write(o));
+            self.push(Kind::Join, *batch, vertices, inst.color >> 24 == 255, |o| {
+                inst.write(o)
+            });
         }
         // Keep the allocations for the next run.
         (self.segments, self.joins) = (segments, joins);
@@ -297,6 +303,7 @@ impl Builder {
         kind: Kind,
         batch: Option<u32>,
         vertices: u32,
+        opaque: bool,
         write: impl FnOnce(&mut Vec<u8>),
     ) {
         let k = kind.index();
@@ -317,6 +324,7 @@ impl Builder {
                 if d.kind == kind
                     && d.chunk == chunk
                     && d.vertices == vertices
+                    && d.opaque == opaque
                     && (batch.is_none() || d.dash_batch.is_none() || d.dash_batch == batch) =>
             {
                 d.count += 1;
@@ -329,6 +337,7 @@ impl Builder {
                 count: 1,
                 vertices,
                 dash_batch: batch,
+                opaque,
             }),
         }
     }
@@ -357,7 +366,7 @@ pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
                     h: y1 - y0,
                     color: pack_color(fill.color),
                 };
-                b.push(Kind::Rect, None, 4, |o| inst.write(o));
+                b.push(Kind::Rect, None, 4, false, |o| inst.write(o));
             }
             Mark::Path {
                 pts, curve, stroke, ..
@@ -402,7 +411,7 @@ pub fn build(scene: &Scene, dpr: f32, max_buffer_size: u64) -> Batches {
                     fill,
                     stroke,
                 };
-                b.push(Kind::Point, None, 4, |o| inst.write(o));
+                b.push(Kind::Point, None, 4, false, |o| inst.write(o));
             }
             Mark::Text { .. } => {}
         }

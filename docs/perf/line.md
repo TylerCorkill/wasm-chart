@@ -28,16 +28,16 @@ Budget: every Chrome median < 16 ms (D17). Firefox and Safari are recorded, not 
 
 | Browser | Case | Renderer | DPR | Median ms | p90 ms | Min ms | Max ms | Chrome budget |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Chrome | first draw, 10k points | canvas2d | 1 | 0.80 | 0.90 | 0.70 | 1.10 | met |
-| Chrome | first draw, 10k points | gpu webgpu | 1 | 4.50 | 4.70 | 4.30 | 4.70 | met |
-| Chrome | first draw, 10k points | gpu webgl2 | 1 | 5.15 | 5.60 | 4.40 | 6.00 | met |
-| Chrome | redraw, 1M points | gpu webgpu | 1 | 15.30 | 15.50 | 14.30 | 18.30 | met |
-| Chrome | redraw, 1M points | gpu webgl2 | 1 | 16.20 | 16.60 | 15.20 | 16.80 | MISSED |
-| Chrome | first draw, 10k points | canvas2d | 2 | 0.80 | 0.90 | 0.70 | 0.90 | met |
-| Chrome | first draw, 10k points | gpu webgpu | 2 | 4.40 | 4.60 | 4.20 | 4.60 | met |
-| Chrome | first draw, 10k points | gpu webgl2 | 2 | 4.70 | 4.90 | 4.50 | 5.30 | met |
-| Chrome | redraw, 1M points | gpu webgpu | 2 | 16.60 | 17.50 | 15.40 | 21.10 | MISSED |
-| Chrome | redraw, 1M points | gpu webgl2 | 2 | 17.10 | 17.40 | 16.20 | 19.50 | MISSED |
+| Chrome | first draw, 10k points | canvas2d | 1 | 0.80 | 1.00 | 0.70 | 1.20 | met |
+| Chrome | first draw, 10k points | gpu webgpu | 1 | 4.10 | 4.20 | 3.60 | 4.30 | met |
+| Chrome | first draw, 10k points | gpu webgl2 | 1 | 4.65 | 5.30 | 4.30 | 5.30 | met |
+| Chrome | redraw, 1M points | gpu webgpu | 1 | 8.30 | 8.90 | 8.00 | 9.60 | met |
+| Chrome | redraw, 1M points | gpu webgl2 | 1 | 11.65 | 12.10 | 9.20 | 12.20 | met |
+| Chrome | first draw, 10k points | canvas2d | 2 | 0.70 | 0.80 | 0.60 | 3.20 | met |
+| Chrome | first draw, 10k points | gpu webgpu | 2 | 4.30 | 4.40 | 4.10 | 4.70 | met |
+| Chrome | first draw, 10k points | gpu webgl2 | 2 | 5.00 | 5.30 | 4.60 | 5.50 | met |
+| Chrome | redraw, 1M points | gpu webgpu | 2 | 11.20 | 11.50 | 10.80 | 21.90 | met |
+| Chrome | redraw, 1M points | gpu webgl2 | 2 | 12.60 | 13.00 | 9.60 | 13.30 | met |
 | Firefox | first draw, 10k points | canvas2d | 1 | not run | | | | |
 | Firefox | first draw, 10k points | gpu webgpu | 1 | not run | | | | |
 | Firefox | first draw, 10k points | gpu webgl2 | 1 | not run | | | | |
@@ -61,10 +61,12 @@ Budget: every Chrome median < 16 ms (D17). Firefox and Safari are recorded, not 
 
 <!-- perf:table:end -->
 
-## Status: budget not met on the 1M redraw (D12 block)
+## Status: budget met in Chrome
 
-All six first-draw rows and the DPR 1 WebGPU redraw are under 16 ms in Chrome. The 1M-point redraw
-is at 15.3 to 17.1 ms: WebGL2 at DPR 1 (16.2 ms) and both backends at DPR 2 miss by up to 1 ms.
+Every Chrome row is under 16 ms at both DPRs. The slowest is the WebGL2 1M redraw at 12.6 ms (DPR 2);
+WebGPU at DPR 2 is 11.2 ms. The first attempt (before the opaque-stroke change below) missed by up
+to 1.1 ms (15.3 to 17.1 ms). Three further full runs gave 7.8 to 8.5 ms (WebGPU DPR 1), 9.0 to
+11.2 ms (WebGPU DPR 2) and 11.6 to 12.4 ms (WebGL2, both DPRs).
 Firefox and Safari did not run on this Mac: geckodriver could not start Firefox ("Failed to read
 marionette port") and Safari's "Allow remote automation" is off. The owner re-runs `--mac` (D17).
 
@@ -82,12 +84,19 @@ ticket asked for, which turned out not to wait: see below).
 - **Round joins as a triangle strip** with `sides` chosen from the stroke width and DPR (at most
   24, as before; 10 for a 2 px line at DPR 1, 15 at DPR 2; discs wider than 4 device px unchanged)
   instead of a 24-triangle list (72 vertices). Within 0.05 device px of the old polygon.
+- **Opaque solid strokes do not blend** (`Draw::opaque`, `Pipelines::get`): a draw whose instances
+  all have alpha 1 uses pipelines with blending off. With `a = 1` the premultiplied blend is a copy,
+  so the pixels are identical (conformance snapshots and tolerances unchanged), but the GPU no
+  longer reads the target back for each of the 2M overlapping primitives. 1M redraw: WebGPU 15.3 to
+  16.6 ms became 8.3 to 11.2 ms, WebGL2 16.2 to 17.1 ms became 11.7 to 12.6 ms. Translucent strokes
+  and dashed strokes still blend.
 - **Solid-stroke shader variants** (`vs_solid`/`fs_solid`): no dash table, no `discard`, colour
   passed between the stages as one word.
 
-Profile of the 1M redraw on WebGPU (GPU time per frame, 10 frames queued, M1 Max): segments alone
-5 ms, joins alone 9 ms, both about 12.5 ms after the changes (21 ms before them). Cutting the join
-polygon from 10 to 8 sides changed nothing measurable, so the cost is per instance and fragment work
-of 2M tiny overlapping primitives (the walk is far denser than the pixel grid), not vertex count.
-The remaining options change what is drawn (skipping joins of sub-pixel segments, simplifying the
-polyline) and are outside this ticket (no downsampling).
+Profile of the 1M redraw on WebGPU before the opaque-stroke change (GPU time per frame, 10 frames
+queued, M1 Max): segments alone 5 ms, joins alone 9 ms, both about 12.5 ms. Cutting the join polygon
+from 10 to 8 sides changed nothing measurable, so the cost was not vertex count but per-fragment
+work on 2M tiny overlapping primitives (the walk is far denser than the pixel grid); blending
+(a read-modify-write of every covered sample) was the bulk of it. Skipping joins of sub-pixel
+segments or simplifying the polyline would also have helped but change what is drawn, so neither
+was done (no downsampling).
