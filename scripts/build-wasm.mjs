@@ -120,7 +120,7 @@ async function main() {
   for (const { pkg, feature } of BUILDS) {
     const r = await buildWasm({
       crate: 'wasmchart-wasm',
-      features: [feature],
+      features: pkg === 'canvas' ? [feature, 'pad'] : [feature],
       outDir: join(root, 'packages', pkg, 'wasm'),
       outName: pkg,
     });

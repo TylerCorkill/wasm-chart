@@ -7,6 +7,8 @@ compile_error!("enable exactly one of the features `canvas` or `gpu`");
 use wasm_bindgen::prelude::*;
 
 mod data;
+#[cfg(feature = "pad")]
+mod pad;
 pub use data::{DataSetBuilder, DataSetHandle};
 mod spec;
 pub use spec::parse_spec;
