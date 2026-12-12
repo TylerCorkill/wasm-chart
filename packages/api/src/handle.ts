@@ -6,6 +6,7 @@ import { planSlots } from './data/slots';
 import type { ChartDef, WasmExports, WasmHandle } from './define-chart';
 import { ChartSpecError } from './errors';
 import type { ChartSpec } from './generated/spec';
+import { hooks } from './hooks';
 import type { Loader } from './loader';
 import { getChart } from './registry';
 import { firstAffectedStage, isPlainObject, mergeSpec, Stage, type EntryStage } from './spec-diff';
@@ -41,7 +42,25 @@ export interface Chart<S extends ChartSpec = ChartSpec> {
    * engine's own memory is kept for later charts.
    */
   destroy(): void;
+  /**
+   * The chart as an SVG document string, at its current CSS size (the device pixel ratio does
+   * not matter). It shows the chart as last changed, even if the next redraw is still pending.
+   * A chart with no size gives an empty `<svg width="0" height="0">`. Both packages give the
+   * same text for the same chart. Works without a DOM beyond the chart itself.
+   * @throws Error before the chart is built, or when its build failed (`wasmchart: chart is not ready`)
+   * @throws Error after `destroy()`
+   */
+  toSVG(): string;
+  /**
+   * What draws this chart: `'canvas2d'` for `@wasmchart/canvas`; `'webgpu'` or `'webgl2'` for
+   * `@wasmchart/gpu`, chosen once per page. `null` until the renderer is known, and when the
+   * GPU could not be acquired.
+   */
+  readonly backend: Backend | null;
 }
+
+/** What draws a chart. */
+export type Backend = 'canvas2d' | 'webgpu' | 'webgl2';
 
 /** `T` with every key optional, all the way down; arrays and typed arrays stay whole. */
 export type DeepPartial<T> = {
@@ -61,7 +80,8 @@ export interface HandleConfig {
 }
 
 const DESTROYED = 'wasmchart: chart has been destroyed';
-const TEST_WASM = 'wasmchart: test hooks need the test wasm build';
+const NOT_READY = 'wasmchart: chart is not ready';
+const TEST_WASM ='wasmchart: test hooks need the test wasm build';
 
 function report(err: unknown): void {
   console.error('wasmchart:', err);
@@ -133,6 +153,8 @@ export class ChartHandle {
   private h: WasmHandle | undefined;
   /** A chart has been built on `h`; before that `update` and `setData` only store the spec. */
   private built = false;
+  /** The first build threw: the chart stays blank and `toSVG` says it is not ready. */
+  private failed = false;
   /** The user's data object behind each dataset slot in Rust (`null` for a free slot). */
   private slots: (unknown | null)[] = [];
   private destroyed = false;
@@ -160,6 +182,8 @@ export class ChartHandle {
     this.def = def;
     this.canvas = canvas;
 
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const self = this;
     const internal = {
       replaceSpec: (full: ChartSpec): void => this.replaceSpec(full),
       disposers: this.disposers,
@@ -175,6 +199,10 @@ export class ChartHandle {
       update: (partial) => this.update(partial),
       setData: (seriesId, columns) => this.setData(seriesId, columns),
       destroy: () => this.destroy(),
+      toSVG: () => this.toSVG(),
+      get backend() {
+        return self.backend();
+      },
     };
     Object.defineProperty(chart, Symbol.for('wasmchart.internal'), { value: internal, enumerable: false });
     Object.defineProperty(chart, Symbol.for('wasmchart.test'), { value: test, enumerable: false });
@@ -201,10 +229,30 @@ export class ChartHandle {
       return;
     }
     this.h = h;
+    // The renderer is known now: the package learns that the device was acquired.
+    if (this.backend() !== null) hooks.onAcquired();
     h.set_size(this.size.cssW, this.size.cssH, this.size.dpr);
     // A 0-sized chart stays blank: the engine is loaded, nothing is built or drawn (resize: WART-37).
     if (this.canvas.width === 0 || this.canvas.height === 0) return;
-    this.firstBuild();
+    try {
+      this.firstBuild();
+    } catch (err) {
+      this.failed = true;
+      throw err;
+    }
+  }
+
+  /** `'canvas2d'` for a handle without a GPU renderer; `null` before there is a handle. */
+  private backend(): Backend | null {
+    const h = this.h;
+    if (h === undefined) return null;
+    return (h.backend?.() ?? 'canvas2d') as Backend;
+  }
+
+  private toSVG(): string {
+    this.guard();
+    if (this.h === undefined || this.failed) throw new Error(NOT_READY);
+    return this.h.to_svg();
   }
 
   /** Builds the stored spec on the handle and draws it once. */

@@ -8,6 +8,20 @@ export interface InitOptions {
    * Must be given before the first chart is created or `init()` is called.
    */
   wasm?: string | URL | Response | ArrayBuffer;
+  /**
+   * The GPU renderer's options (A4). `@wasmchart/gpu` only: `@wasmchart/canvas` ignores them and
+   * prints warning W040 once.
+   */
+  gpu?: {
+    /**
+     * `'auto'` (default): WebGPU where the browser has it, else WebGL2. `'webgpu'` forces WebGPU:
+     * `init` rejects when there is no adapter. `'webgl2'` forces WebGL2. Applies to the whole
+     * page and is fixed by the first chart; a later value is ignored with warning W041.
+     */
+    backend?: 'auto' | 'webgpu' | 'webgl2';
+  };
+  /** `false` turns every warning off, `true` back on (D22). Errors are not affected. Default `true`. */
+  warnings?: boolean;
 }
 
 /** The wasm-bindgen glue module namespace (`import * as glue from '<pkg>.js'`). */

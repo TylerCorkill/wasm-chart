@@ -5,7 +5,8 @@
 // `spec=<JSON>` (default `{"type":"dummy","value":1}`).
 //
 // `#status` reads `package: <pkg> · backend: <canvas2d|webgpu|webgl2|pending>`. `window.testChart`
-// resolves `ready` once `createChart` returned (or `error` holds what it threw).
+// resolves `ready` once `createChart` returned (or `error` holds what it threw); `#spec-error`
+// shows an `init` rejection and `#status` then stays `backend: pending`.
 
 import type { ChartSpec } from '../../api/src/index.ts';
 
@@ -31,6 +32,7 @@ const pkgName = params.get('pkg') === 'gpu' ? 'gpu' : 'canvas';
 const spec = JSON.parse(params.get('spec') ?? '{"type":"dummy","value":1}') as unknown as ChartSpec;
 const status = document.getElementById('status')!;
 const container = document.getElementById('chart')!;
+const specError = document.getElementById('spec-error')!;
 
 function setStatus(backend: string): void {
   status.textContent = `package: ${pkgName} · backend: ${backend}`;
@@ -41,10 +43,19 @@ window.testChart = {
     const pkg = (await (pkgName === 'gpu'
       ? import('../../gpu/src/index.ts')
       : import('../../canvas/src/index.ts'))) as unknown as Pkg;
-    await pkg.init({
-      wasm: `/packages/conformance/wasm/${pkgName}.test.wasm`,
-      ...(pkgName === 'gpu' ? { gpu: { backend: params.get('gpuBackend') ?? 'auto' } } : {}),
-    });
+    try {
+      await pkg.init({
+        wasm: `/packages/conformance/wasm/${pkgName}.test.wasm`,
+        ...(pkgName === 'gpu' ? { gpu: { backend: params.get('gpuBackend') ?? 'auto' } } : {}),
+      });
+    } catch (err) {
+      // A forced `webgpu` without an adapter rejects here (WART-39): show it and stay pending.
+      const message = err instanceof Error ? err.message : String(err);
+      specError.textContent = message;
+      window.testChart.error = message;
+      setStatus('pending');
+      return;
+    }
     pkg.register(
       pkg.defineChart('dummy', (w) => w.dummy_build, { a11yName: 'Dummy chart' }),
     );

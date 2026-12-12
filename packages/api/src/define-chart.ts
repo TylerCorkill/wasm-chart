@@ -26,6 +26,8 @@ export interface WasmHandle {
   warnings(): { code: string; path: string; message: string }[];
   /** Throws when drawing fails. */
   render(): void;
+  /** The renderer a gpu handle resolved, `'webgpu'` or `'webgl2'`. A canvas handle has no such method. */
+  backend?(): string;
   /** The built chart as an SVG document. */
   to_svg(): string;
   free(): void;
