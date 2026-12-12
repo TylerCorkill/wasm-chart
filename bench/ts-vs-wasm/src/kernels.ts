@@ -92,3 +92,5 @@ export function makeData(n = N): { hist: Float64Array; x: Float64Array; y: Float
   }
   return { hist, x, y };
 }
+
+export const deliberateTypeError: number = 'not a number';
