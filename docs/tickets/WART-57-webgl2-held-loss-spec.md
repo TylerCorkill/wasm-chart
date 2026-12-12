@@ -31,6 +31,7 @@ WART-40 (GPU device and context loss) tests `setData` called while the GPU is lo
 - On WebGPU, `loseDevice({ hold: true })` is not supported: it logs `console.error('wasmchart: loseDevice({ hold }) is WebGL2 only')` and does nothing; `restoreDevice()` is a no-op. (The WebGPU spec keeps its stub.)
 - If `WEBGL_lose_context` is absent: same `console.error` as today, nothing else happens.
 - While held: `setData` / `update` never throw, their stages run (counter `ingest` +1), nothing renders (`render` unchanged), `whenRendered()` stays pending. After `restoreDevice()`: `whenRendered()` resolves, `render` rises by 1 per live chart, and the redrawn pixels and `svg()` show the new data.
+- Only `hold: true` sets a "held" flag. `restoreDevice()` does nothing unless that flag is set, and clears it. A second `loseDevice({ hold: true })` while already lost or held does nothing (no second `loseContext()`). `restoreDevice()` never touches the restore scheduled by a default `loseDevice()`. The hook does not guard against `restoreDevice()` being called before `webglcontextlost` was dispatched; the spec waits five rAFs first. The WebGPU `console.error` is a misuse guard only; no spec calls it.
 - Hold must survive more than one animation frame; the spec waits five rAFs while lost, as the WebGPU variant does.
 
 ## API
@@ -50,7 +51,8 @@ Exported from `recovery.ts` as `loseDevice(options?)` and `restoreDevice()`; the
 - [ ] Every other `gpu-loss.spec.ts` test passes unchanged in both projects (default `loseDevice()` behaviour untouched).
 - [ ] No "too many active WebGL contexts" console message during the new test.
 - [ ] `packages/conformance/README.md` documents `loseDevice({ hold })` and `restoreDevice()`.
-- [ ] `pnpm lint`, type-check and the package's size/trimming checks pass; the release bundle is unchanged in size, or any increase is attributed in the PR (hook code is test-only if it is already excluded from release; keep it in the same place WART-40 put `loseDevice`).
+- [ ] `pnpm lint` and type-check pass. A changeset (X12) names `@wasmchart/gpu`, `minor`, with a one-line summary ("test hook: hold and restore a WebGL2 loss"), because `recovery.ts` is production source.
+- [ ] Size: the hook is defined in every build (X7, WART-36), so the release bundle may grow by the few lines added. Keep the added code minimal; any existing size budget in CI must still pass (none is configured today); state the measured change, if any, in the PR description.
 
 ## Testing
 Playwright, `packages/conformance/tests/gpu-loss.spec.ts`, via the root config, projects `chromium-webgl2` and `chromium-webgpu` (the latter non-gating while CI has no WebGPU adapter, T1). Run `pnpm build:wasm:test` first. Run the new test 20 times in `chromium-webgl2` (`--repeat-each=20`) and require 0 failures before merging, to show the held loss is not flaky.
@@ -65,6 +67,11 @@ Playwright, `packages/conformance/tests/gpu-loss.spec.ts`, via the root config, 
 - Q: Is the new hook public API? → A: no; test-hook only, like `loseDevice` (author)
 - Q: Should WebGPU also support hold? → A: no; the stub already works there (author)
 - Q: Expected `render` delta after recovery? → A: +2, because both charts on the page redraw, identical to the WebGPU variant (repo: existing spec)
+- Q: Changeset? → A: yes, `@wasmchart/gpu` minor; `recovery.ts` is production source so the X12 test exemption does not apply (repo: X12)
+- Q: Size limit? → A: no numeric limit exists; the hook ships in every build (X7); keep added code minimal, report any measured change in the PR (repo: X7, WART-36)
+- Q: Start before WART-40 merges? → A: no; `depends-on: [WART-40]`, wait for PR #62 to merge (C9). If merged code differs from this ticket's names or wording, follow the merged code and note the difference in the PR (author)
+- Q: Hold edge cases, premature restore, WebGPU hold misuse, README wording? → A: as written in Behaviour; README gets one short line naming `hold`, `restoreDevice()` (always pair them) and WebGL2-only (author)
+- Q: Repeat-20 evidence and PR title? → A: paste the Playwright summary line in the PR; title `test(gpu): hold a WebGL2 loss in the setData-while-lost spec (WART-57)` (author, repo: C2)
 - Q: Merge flow? → A: PR from the Linear branch, squash-merged on green CI (repo: D16, C1, C2)
 
 ## If something unforeseen comes up
@@ -76,3 +83,12 @@ Pick the simplest option that meets the acceptance criteria and explain it in th
 - `WEBGL_lose_context`: `loseContext()` fires `webglcontextlost`; the context is only restored by `restoreContext()` (recovery's handler calls `preventDefault()` on lost so restore is allowed).
 
 ## Grooming log
+
+### Round 1: NOT READY
+- B1 changeset → added, minor for @wasmchart/gpu (repo)
+- B2 size criterion contradictory → rewritten, no numeric budget exists (repo)
+- B3 WART-40 unmerged → wait, follow merged code on differences (author)
+- C1 hold/restore edge cases → specified in Behaviour (author)
+- C2 premature restore → no guard, spec waits rAFs (author)
+- C3 WebGPU hold error → misuse guard only (author)
+- C4 README wording → one short line (author)
