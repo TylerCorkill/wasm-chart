@@ -64,6 +64,13 @@ export default defineConfig({
       url: 'http://localhost:4180/',
       reuseExistingServer: !process.env.CI,
     },
+    {
+      // The trimmed webpack build of @wasmchart/webpack-plugin's line-only fixture (WART-45); builds it first when missing.
+      command: 'node packages/webpack-plugin/tests/serve.mjs',
+      url: 'http://localhost:4175/',
+      reuseExistingServer: !process.env.CI,
+      timeout: 300_000,
+    },
     ...(process.env.WASMCHART_TURBOPACK === '1'
       ? [
           {

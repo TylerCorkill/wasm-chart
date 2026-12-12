@@ -10,7 +10,8 @@
     [
       "@wasmchart/canvas",
       "@wasmchart/gpu",
-      "@wasmchart/cli"
+      "@wasmchart/cli",
+      "@wasmchart/webpack-plugin"
     ]
   ],
   "linked": [],
