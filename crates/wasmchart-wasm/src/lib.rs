@@ -11,6 +11,14 @@ pub use data::{DataSetBuilder, DataSetHandle};
 mod spec;
 pub use spec::parse_spec;
 
+#[cfg(any(feature = "canvas", all(feature = "gpu", target_arch = "wasm32")))]
+mod counters;
+#[cfg(all(
+    feature = "fixtures",
+    any(feature = "canvas", all(feature = "gpu", target_arch = "wasm32"))
+))]
+pub use counters::{fixture_debug_counters, fixture_memory};
+
 mod zone;
 #[cfg(feature = "fixtures")]
 pub use zone::fixture_zone_offset_ms;
@@ -32,7 +40,7 @@ mod gpu_shared;
 #[cfg(all(feature = "gpu", target_arch = "wasm32"))]
 mod spike_gpu;
 #[cfg(all(feature = "gpu", target_arch = "wasm32"))]
-pub use gpu::{gpu_handle_new, set_gpu_backend_pref};
+pub use gpu::{gpu_handle_new, gpu_handle_new_sync, set_gpu_backend_pref};
 
 #[cfg(all(feature = "fixtures", feature = "gpu", target_arch = "wasm32"))]
 mod fixture_gpu;

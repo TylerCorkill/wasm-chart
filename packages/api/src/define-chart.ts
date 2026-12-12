@@ -12,9 +12,22 @@ export interface WasmHandle {
   set_size(cssW: number, cssH: number, dpr: number): void;
   /** Takes ownership of the datasets (from `ingest`). */
   set_datasets(sets: { free(): void }[]): void;
+  /** Offers `ds` as the dataset of `slot`; it takes effect with the next successful `apply_spec`. Takes ownership. */
+  replace_dataset(slot: number, ds: { free(): void }): void;
+  /** Empties the dataset of `slot`; takes effect with the next successful `apply_spec`. */
+  release_dataset(slot: number): void;
+  /**
+   * Re-enters the built chart at stage `from` (2 to 7) with a slotted spec. Validates first; throws
+   * `{ path, message }` and changes nothing when the spec or the offered datasets are invalid.
+   */
+  apply_spec(spec: object, from: number): void;
+  /** Like `apply_spec`, without counting a parse (for `setData`). */
+  apply_spec_uncounted(spec: object, from: number): void;
   warnings(): { code: string; path: string; message: string }[];
   /** Throws when drawing fails. */
   render(): void;
+  /** The built chart as an SVG document. */
+  to_svg(): string;
   free(): void;
 }
 

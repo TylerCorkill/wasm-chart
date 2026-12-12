@@ -13,6 +13,7 @@ import {
   type ChartSpec,
   type ColumnInput,
   type DataInput,
+  type DeepPartial,
   type InitOptions,
   type MakeHandle,
 } from '@wasmchart/api';
@@ -29,7 +30,6 @@ const loader = /* @__PURE__ */ createLoader({
  */
 export const init: (options?: InitOptions) => Promise<void> = loader.init;
 
-// The handle lives as long as its canvas; update/destroy arrive in WART-36.
 const makeHandle: MakeHandle<typeof glue> = (wasm, canvas) => new wasm.Handle(canvas);
 
 /**
@@ -54,6 +54,7 @@ export {
   type ChartDef,
   type ColumnInput,
   type DataInput,
+  type DeepPartial,
   type InitOptions,
 };
 

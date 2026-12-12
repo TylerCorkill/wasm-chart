@@ -1,0 +1,465 @@
+// The chart handle `createChart` returns (WART-28, WART-36): update, setData and destroy over
+// one canvas and one wasm `Handle`, plus the internal and test hooks later tickets build on.
+import { toColumns, type DataInput } from './data/columns';
+import { ingest, type DataSetHandle, type GlueExports } from './data/ingest';
+import { planSlots } from './data/slots';
+import type { ChartDef, WasmExports, WasmHandle } from './define-chart';
+import { ChartSpecError } from './errors';
+import type { ChartSpec } from './generated/spec';
+import type { Loader } from './loader';
+import { getChart } from './registry';
+import { firstAffectedStage, isPlainObject, mergeSpec, Stage, type EntryStage } from './spec-diff';
+import { warn } from './warn';
+
+/**
+ * A chart created by `createChart`: change it with `update` and `setData`, remove it with
+ * `destroy`.
+ */
+export interface Chart<S extends ChartSpec = ChartSpec> {
+  /**
+   * Changes the chart. `partial` is deep-merged into the current spec: plain objects merge key
+   * by key, arrays and data are replaced whole, and a key set to `undefined` is removed, so its
+   * default applies again. Only the work the change needs is redone; data is read again only
+   * when the data object itself is a new one. Changing `type` treats `partial` as the whole new
+   * spec and builds a new chart in a new `<canvas>`. Redrawing happens on the next animation
+   * frame; several calls in one task share one redraw.
+   * @throws ChartSpecError when the merged spec or its data is invalid; the chart is unchanged
+   * @throws Error after `destroy()`
+   */
+  update(partial: DeepPartial<S>): void;
+  /**
+   * Replaces one series' data and redraws. Line: `seriesId` is a series `id`. Histogram: the
+   * only id is `'data'`. Always reads `columns` again, even if it is the object given before,
+   * so it also picks up values changed in place. Other series keep their data.
+   * @throws ChartSpecError for an unknown id or invalid columns; the old data stays
+   * @throws Error after `destroy()`
+   */
+  setData(seriesId: string, columns: DataInput): void;
+  /**
+   * Removes the chart: stops its listeners, cancels a pending redraw, releases its wasm and GPU
+   * memory and removes the `<canvas>` it added (never the container). Safe to call twice. The
+   * engine's own memory is kept for later charts.
+   */
+  destroy(): void;
+}
+
+/** `T` with every key optional, all the way down; arrays and typed arrays stay whole. */
+export type DeepPartial<T> = {
+  [K in keyof T]?: T[K] extends readonly unknown[] | ArrayBufferView
+    ? T[K]
+    : T[K] extends object
+      ? DeepPartial<T[K]>
+      : T[K];
+};
+
+/** How a package makes its wasm handle, and how the chart reaches the engine. */
+export interface HandleConfig {
+  loader: Loader<WasmExports>;
+  makeHandle: (wasm: WasmExports, canvas: HTMLCanvasElement) => WasmHandle | Promise<WasmHandle>;
+  /** Makes a handle without waiting, for a type change; defaults to `makeHandle` when that is synchronous. */
+  makeHandleSync?: (wasm: WasmExports, canvas: HTMLCanvasElement) => WasmHandle;
+}
+
+const DESTROYED = 'wasmchart: chart has been destroyed';
+const TEST_WASM = 'wasmchart: test hooks need the test wasm build';
+
+function report(err: unknown): void {
+  console.error('wasmchart:', err);
+}
+
+/** A build error from Rust is a plain `{ path, message }` object. */
+function isRustError(err: unknown): err is { path: string; message: string } {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    typeof (err as { path?: unknown }).path === 'string' &&
+    typeof (err as { message?: unknown }).message === 'string'
+  );
+}
+
+function asSpecError(err: unknown): unknown {
+  return isRustError(err) ? new ChartSpecError(err.path, err.message) : err;
+}
+
+/** The chart type `spec` names, which must be registered. */
+export function chartDefOf(spec: unknown): ChartDef {
+  const type = (spec as { type?: unknown } | null | undefined)?.type;
+  if (typeof type !== 'string') throw new ChartSpecError('type', 'missing chart type');
+  const def = getChart(type);
+  if (def === undefined) {
+    throw new ChartSpecError(
+      'type',
+      `chart "${type}" is not registered; import { ${type} } and pass it to register()`,
+    );
+  }
+  return def;
+}
+
+/** A canvas the way the SDK adds it: fills its container, backing store sized for `dpr`. */
+export function makeCanvas(doc: Document, cssW: number, cssH: number, dpr: number): HTMLCanvasElement {
+  const canvas = doc.createElement('canvas');
+  canvas.style.cssText = 'display:block; width:100%; height:100%';
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  return canvas;
+}
+
+/** `spec` with the value at `path` (keys and array indices) replaced, copying along the way. */
+function withValue(spec: unknown, path: (string | number)[], value: unknown): unknown {
+  const [head, ...rest] = path;
+  if (head === undefined) return value;
+  if (Array.isArray(spec)) {
+    const copy = spec.slice();
+    copy[head as number] = withValue(copy[head as number], rest, value);
+    return copy;
+  }
+  const copy = { ...(spec as Record<string, unknown>) };
+  copy[head as string] = withValue(copy[head as string], rest, value);
+  return copy;
+}
+
+/**
+ * @internal The state behind one chart. `createChart` returns `chart`, a plain object with the
+ * three public methods and the two hook symbols, so none of this state is visible on it.
+ */
+export class ChartHandle {
+  /** What `createChart` returns. */
+  readonly chart: Chart;
+  private spec: ChartSpec;
+  /** The chart type as registered when the chart (or its pending type change) was made. */
+  private def: ChartDef;
+  private canvas: HTMLCanvasElement;
+  private wasm: WasmExports | undefined;
+  private h: WasmHandle | undefined;
+  /** A chart has been built on `h`; before that `update` and `setData` only store the spec. */
+  private built = false;
+  /** The user's data object behind each dataset slot in Rust (`null` for a free slot). */
+  private slots: (unknown | null)[] = [];
+  private destroyed = false;
+  /** The first build is still to come (loading, or waiting for a size). */
+  private loading = true;
+  private frame: number | undefined;
+  private waiters: (() => void)[] = [];
+
+  /** Cleanup run by `destroy`, last pushed first (ResizeObserver, listeners, tooltip, ...). */
+  readonly disposers: (() => void)[] = [];
+  /** Called after every successful `update`, `replaceSpec` and `setData` with the stored spec. */
+  readonly specDomHooks: ((spec: ChartSpec) => void)[] = [];
+  /** Called after a type change swapped the canvas, before the `specDomHooks`. */
+  readonly canvasHooks: ((created: HTMLCanvasElement, replaced: HTMLCanvasElement) => void)[] = [];
+
+  constructor(
+    private readonly cfg: HandleConfig,
+    spec: ChartSpec,
+    def: ChartDef,
+    canvas: HTMLCanvasElement,
+    /** The CSS size and DPR the chart was created with (WART-37 replaces them with `measure()`). */
+    private readonly size: { cssW: number; cssH: number; dpr: number },
+  ) {
+    this.spec = spec;
+    this.def = def;
+    this.canvas = canvas;
+
+    const internal = {
+      replaceSpec: (full: ChartSpec): void => this.replaceSpec(full),
+      disposers: this.disposers,
+      specDomHooks: this.specDomHooks,
+      canvasHooks: this.canvasHooks,
+    };
+    const test = {
+      counters: (): unknown => this.counters(),
+      whenRendered: (): Promise<void> => this.whenRendered(),
+      svg: (): string => this.svg(),
+    };
+    const chart: Chart = {
+      update: (partial) => this.update(partial),
+      setData: (seriesId, columns) => this.setData(seriesId, columns),
+      destroy: () => this.destroy(),
+    };
+    Object.defineProperty(chart, Symbol.for('wasmchart.internal'), { value: internal, enumerable: false });
+    Object.defineProperty(chart, Symbol.for('wasmchart.test'), { value: test, enumerable: false });
+    this.chart = chart;
+  }
+
+  /** Loads the engine, makes the handle and builds the chart; errors go to `console.error`. */
+  start(): void {
+    this.run()
+      .catch(report)
+      .finally(() => {
+        this.loading = false;
+        this.settle();
+      });
+  }
+
+  private async run(): Promise<void> {
+    const wasm = (await this.cfg.loader.load()) as WasmExports;
+    if (this.destroyed) return;
+    this.wasm = wasm;
+    const h = await this.cfg.makeHandle(wasm, this.canvas);
+    if (this.destroyed) {
+      h.free();
+      return;
+    }
+    this.h = h;
+    h.set_size(this.size.cssW, this.size.cssH, this.size.dpr);
+    // A 0-sized chart stays blank: the engine is loaded, nothing is built or drawn (resize: WART-37).
+    if (this.canvas.width === 0 || this.canvas.height === 0) return;
+    this.firstBuild();
+  }
+
+  /** Builds the stored spec on the handle; the first frame is drawn on the next animation frame. */
+  private firstBuild(): void {
+    this.slots = this.buildOn(this.h!, this.spec, this.def);
+    this.built = true;
+    this.drainWarnings();
+    this.scheduleRender();
+  }
+
+  /** Ingests the data of `spec`, builds it on `h` and returns the slot table. Frees what it made on failure. */
+  private buildOn(h: WasmHandle, spec: ChartSpec, def: ChartDef): (unknown | null)[] {
+    const wasm = this.wasm!;
+    const plan = planSlots(spec, []);
+    const sets: DataSetHandle[] = [];
+    try {
+      for (const i of plan.ingests) {
+        sets.push(ingest(wasm as unknown as GlueExports, toColumns(i.obj as DataInput, i.path), i.path));
+      }
+    } catch (err) {
+      for (const set of sets) set.free();
+      throw err;
+    }
+    h.set_datasets(sets);
+    try {
+      def.getBuild(wasm)(h, plan.slotted);
+    } catch (err) {
+      throw asSpecError(err);
+    }
+    return plan.table;
+  }
+
+  private drainWarnings(): void {
+    for (const entry of this.h!.warnings()) warn(this.chart, entry);
+  }
+
+  private guard(): void {
+    if (this.destroyed) throw new Error(DESTROYED);
+  }
+
+  private update(partial: DeepPartial<ChartSpec>): void {
+    this.guard();
+    if (!isPlainObject(partial)) throw new ChartSpecError('', 'update expects an object');
+    const typeChanged = 'type' in partial && partial['type'] !== (this.spec as { type?: unknown }).type;
+    // A new type starts from nothing: the partial is the whole spec.
+    this.change(typeChanged ? mergeSpec({} as ChartSpec, partial) : mergeSpec(this.spec, partial), typeChanged);
+  }
+
+  /** Like `update` with a whole spec instead of a partial (WART-42). */
+  private replaceSpec(full: ChartSpec): void {
+    this.guard();
+    const typeChanged = (full as { type?: unknown }).type !== (this.spec as { type?: unknown }).type;
+    this.change(mergeSpec({} as ChartSpec, full), typeChanged);
+  }
+
+  private change(next: ChartSpec, typeChanged: boolean): void {
+    const def = typeChanged ? chartDefOf(next) : this.def;
+    if (!this.built) {
+      this.spec = next;
+      this.def = def;
+      return;
+    }
+    if (typeChanged) {
+      this.rebuild(next, def);
+    } else {
+      const from = firstAffectedStage(this.spec, next);
+      if (from === 'none') {
+        this.spec = next;
+      } else if (from === 'rebuild') {
+        this.rebuild(next, chartDefOf(next));
+      } else {
+        this.reenter(next, from, true);
+      }
+    }
+    this.notify();
+  }
+
+  private setData(seriesId: string, columns: DataInput): void {
+    this.guard();
+    const where = this.dataPath(seriesId);
+    const next = withValue(this.spec, where.path, columns) as ChartSpec;
+    if (!this.built) {
+      this.spec = next;
+      return;
+    }
+    this.reenter(next, Stage.Ingest, false, new Set([where.text]));
+    this.notify();
+  }
+
+  /** Where the data of series `id` sits in the spec. */
+  private dataPath(id: string): { path: (string | number)[]; text: string } {
+    const spec = this.spec as unknown as Record<string, unknown>;
+    if (Array.isArray(spec['series'])) {
+      const i = spec['series'].findIndex((s: unknown) => isPlainObject(s) && s['id'] === id);
+      if (i >= 0) return { path: ['series', i, 'data'], text: `series[${i}].data` };
+    } else if (id === 'data' && 'data' in spec) {
+      return { path: ['data'], text: 'data' };
+    }
+    throw new ChartSpecError(`setData("${id}")`, 'unknown series id');
+  }
+
+  /**
+   * Re-enters the built chart at stage `from` with `next`. Nothing is committed (spec, slots,
+   * Rust datasets) unless every step succeeds. `forced` paths are ingested even when unchanged.
+   */
+  private reenter(next: ChartSpec, from: EntryStage, counted: boolean, forced?: ReadonlySet<string>): void {
+    const h = this.h!;
+    const plan = planSlots(next, this.slots, forced);
+    const sets: DataSetHandle[] = [];
+    try {
+      for (const i of plan.ingests) {
+        sets.push(ingest(this.wasm as unknown as GlueExports, toColumns(i.obj as DataInput, i.path), i.path));
+      }
+    } catch (err) {
+      for (const set of sets) set.free();
+      throw err;
+    }
+    plan.ingests.forEach((i, k) => h.replace_dataset(i.slot, sets[k]!));
+    for (const slot of plan.releases) h.release_dataset(slot);
+    try {
+      if (counted) h.apply_spec(plan.slotted, from);
+      else h.apply_spec_uncounted(plan.slotted, from);
+    } catch (err) {
+      throw asSpecError(err);
+    }
+    this.slots = plan.table;
+    this.spec = next;
+    this.drainWarnings();
+    this.scheduleRender();
+  }
+
+  /**
+   * Type change: builds the new chart on a new canvas first; only when that works is the old
+   * chart replaced (WebGPU and WebGL2 allow one context per canvas).
+   */
+  private rebuild(next: ChartSpec, def: ChartDef): void {
+    const wasm = this.wasm!;
+    const old = this.canvas;
+    const { cssW, cssH, dpr } = this.size;
+    const fresh = makeCanvas(old.ownerDocument, cssW, cssH, dpr);
+    const make = this.cfg.makeHandleSync ?? this.cfg.makeHandle;
+    let h: WasmHandle | undefined;
+    let slots: (unknown | null)[];
+    try {
+      const made = make(wasm, fresh);
+      if (made instanceof Promise) throw new Error('wasmchart: this package cannot change the chart type');
+      h = made;
+      h.set_size(cssW, cssH, dpr);
+      slots = this.buildOn(h, next, def);
+    } catch (err) {
+      h?.free();
+      throw err;
+    }
+    // Success: swap the canvases, retire the old handle's frame and handle, keep the new ones.
+    old.parentNode?.insertBefore(fresh, old);
+    old.remove();
+    this.cancelFrame();
+    this.h?.free();
+    this.h = h;
+    this.canvas = fresh;
+    this.slots = slots;
+    this.spec = next;
+    this.def = def;
+    for (const hook of [...this.canvasHooks]) {
+      try {
+        hook(fresh, old);
+      } catch (err) {
+        report(err);
+      }
+    }
+    this.drainWarnings();
+    this.scheduleRender();
+  }
+
+  private notify(): void {
+    for (const hook of [...this.specDomHooks]) {
+      try {
+        hook(this.spec);
+      } catch (err) {
+        report(err);
+      }
+    }
+  }
+
+  /** Stage 8 for everything this task changed: one render on the next animation frame. */
+  private scheduleRender(): void {
+    if (this.destroyed || this.frame !== undefined) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = undefined;
+      if (!this.destroyed && this.h !== undefined) {
+        try {
+          this.h.render();
+        } catch (err) {
+          report(err);
+        }
+      }
+      this.settle();
+    });
+  }
+
+  private cancelFrame(): void {
+    if (this.frame !== undefined) cancelAnimationFrame(this.frame);
+    this.frame = undefined;
+  }
+
+  /** Resolves the `whenRendered` promises when nothing is pending. */
+  private settle(): void {
+    if (this.loading && !this.destroyed) return;
+    if (this.frame !== undefined) return;
+    const waiting = this.waiters;
+    this.waiters = [];
+    for (const resolve of waiting) resolve();
+  }
+
+  private destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    for (let i = this.disposers.length - 1; i >= 0; i--) {
+      try {
+        this.disposers[i]!();
+      } catch (err) {
+        report(err);
+      }
+    }
+    this.cancelFrame();
+    try {
+      this.h?.free();
+    } catch (err) {
+      report(err);
+    }
+    this.h = undefined;
+    this.built = false;
+    this.canvas.remove();
+    this.slots = [];
+    this.disposers.length = 0;
+    this.specDomHooks.length = 0;
+    this.canvasHooks.length = 0;
+    this.settle();
+  }
+
+  // --- test hook (X7) -----------------------------------------------------------------------
+
+  private counters(): unknown {
+    const read = this.wasm?.['fixture_debug_counters'] as (() => unknown) | undefined;
+    if (typeof read !== 'function') throw new Error(TEST_WASM);
+    return read();
+  }
+
+  private whenRendered(): Promise<void> {
+    if (this.destroyed || (!this.loading && this.frame === undefined)) return Promise.resolve();
+    return new Promise((resolve) => this.waiters.push(resolve));
+  }
+
+  private svg(): string {
+    if (this.h === undefined || !this.built) throw new Error('wasmchart: the chart has not been built yet');
+    return this.h.to_svg();
+  }
+}
