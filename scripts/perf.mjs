@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Line chart performance (WART-32, D17, X5): drives the perf page (`examples/perf`) and records
-// the medians of the 10 line rows.
+// Performance (WART-32 line, WART-35 binning; D17, X5): drives the perf page (`examples/perf`)
+// and records the medians of every case: the 10 line rows and the 6 `bin-1m` rows. There is no
+// flag to pick a group; each group has its own doc and key family.
 //
 //   node scripts/perf.mjs --ci   Playwright Chromium with the WebGPU flags of the `chromium-webgpu`
 //                                project. Merges `{ "<key>": medianMs }` into
@@ -9,8 +10,9 @@
 //   node scripts/perf.mjs --mac [--browsers=chrome,firefox,safari]
 //                                Drives the installed stable Chrome, Firefox and Safari with
 //                                selenium-webdriver and rewrites the table between the
-//                                `perf:table` markers of `docs/perf/line.md` (the notes around it
-//                                are kept). Chrome's medians are the ones that must be < 16 ms.
+//                                `perf:table` markers of `docs/perf/line.md` (line, Chrome medians
+//                                < 16 ms) and `docs/perf/binning.md` (bin-1m, Chrome medians
+//                                < 50 ms); the notes around the tables are kept.
 //
 // Needs `pnpm build:wasm:test` first (the page runs the `fixtures` test wasm, X15).
 //
@@ -27,31 +29,42 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PERF_DIR = join(root, 'examples', 'perf');
 const MEASUREMENTS = join(root, '.budgets', 'measurements.json');
-const DOC = join(root, 'docs', 'perf', 'line.md');
+const LINE_DOC = join(root, 'docs', 'perf', 'line.md');
+const BIN_DOC = join(root, 'docs', 'perf', 'binning.md');
+const TEST_WASM = join(root, 'packages', 'conformance', 'wasm', 'canvas.test.wasm');
 const TABLE_START = '<!-- perf:table:start -->';
 const TABLE_END = '<!-- perf:table:end -->';
 const BUDGET_MS = 16;
+const BIN_BUDGET_MS = 50;
 /** Wall-clock cap for one page (all its runs). */
 const ROW_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** The 10 line rows: `case` and `package`/`backend` are the page's query. */
-export const ROWS = [];
+export const LINE_ROWS = [];
 for (const dpr of [1, 2]) {
-  ROWS.push({ case: 'line-10k-first', package: 'canvas', backend: null, dpr });
-  ROWS.push({ case: 'line-10k-first', package: 'gpu', backend: 'webgpu', dpr });
-  ROWS.push({ case: 'line-10k-first', package: 'gpu', backend: 'webgl2', dpr });
-  ROWS.push({ case: 'line-1m-redraw', package: 'gpu', backend: 'webgpu', dpr });
-  ROWS.push({ case: 'line-1m-redraw', package: 'gpu', backend: 'webgl2', dpr });
+  LINE_ROWS.push({ case: 'line-10k-first', package: 'canvas', backend: null, dpr });
+  LINE_ROWS.push({ case: 'line-10k-first', package: 'gpu', backend: 'webgpu', dpr });
+  LINE_ROWS.push({ case: 'line-10k-first', package: 'gpu', backend: 'webgl2', dpr });
+  LINE_ROWS.push({ case: 'line-1m-redraw', package: 'gpu', backend: 'webgpu', dpr });
+  LINE_ROWS.push({ case: 'line-1m-redraw', package: 'gpu', backend: 'webgl2', dpr });
 }
 
-/** The X5 key of a row, for example `line-first-draw-10k:gpu-webgpu:dpr2`. */
+/** The 6 binning rows: 1M values, one page load per method. */
+export const BIN_METHODS = ['default', 'count-30', 'sturges', 'scott', 'thresholds', 'width'];
+export const BIN_ROWS = BIN_METHODS.map((method) => ({ case: 'bin-1m', method }));
+
+export const ROWS = [...LINE_ROWS, ...BIN_ROWS];
+
+/** The X5 key of a row, for example `line-first-draw-10k:gpu-webgpu:dpr2` or `bin-1m:scott`. */
 export function rowKey(row) {
+  if (row.case === 'bin-1m') return `bin-1m:${row.method}`;
   const what = row.case === 'line-10k-first' ? 'line-first-draw-10k' : 'line-redraw-1m';
   const renderer = row.package === 'canvas' ? 'canvas' : `gpu-${row.backend}`;
   return `${what}:${renderer}:dpr${row.dpr}`;
 }
 
 function rowQuery(row, extra = {}) {
+  if (row.case === 'bin-1m') return new URLSearchParams({ case: row.case, method: row.method, ...extra }).toString();
   const q = new URLSearchParams({ case: row.case, package: row.package, dpr: String(row.dpr) });
   if (row.backend) q.set('backend', row.backend);
   for (const [k, v] of Object.entries(extra)) q.set(k, String(v));
@@ -62,6 +75,9 @@ function rowQuery(row, extra = {}) {
 // The page: build it and serve it with `vite preview`.
 
 async function servePerfPage() {
+  if (!existsSync(TEST_WASM)) {
+    throw new Error(`${TEST_WASM} is missing: run \`pnpm build:wasm:test\` first`);
+  }
   const { build, preview } = await import('vite');
   await build({ root: PERF_DIR, logLevel: 'warn' });
   const server = await preview({ root: PERF_DIR, logLevel: 'warn', preview: { port: 4175, strictPort: false, open: false } });
@@ -97,6 +113,7 @@ async function runCi(rows, write) {
   try {
     for (const row of rows) {
       const key = rowKey(row);
+      if (row.case === 'bin-1m') console.log(`${key} ...`);
       const tab = await browser.newPage();
       // A wasm panic or a lost GPU device ends the page's run for good: stop waiting at once.
       let pageError = null;
@@ -116,7 +133,7 @@ async function runCi(rows, write) {
       const { results, error: pageReported } = await tab.evaluate(() => ({ results: window.__perfResults ?? null, error: window.__perfError ?? null }));
       const error = pageReported ?? pageError;
       await tab.close();
-      if (results?.unavailable || (error && row.backend === 'webgpu')) {
+      if (results?.unavailable || (error && row.case !== 'bin-1m' && row.backend === 'webgpu')) {
         // The software WebGPU lane is non-gating (T1): omit its keys with a warning.
         console.log(`::warning::${key} omitted: ${results?.unavailable ?? error}`);
         continue;
@@ -134,7 +151,7 @@ async function runCi(rows, write) {
   const existing = existsSync(MEASUREMENTS) ? JSON.parse(readFileSync(MEASUREMENTS, 'utf8')) : {};
   mkdirSync(dirname(MEASUREMENTS), { recursive: true });
   writeFileSync(MEASUREMENTS, `${JSON.stringify(mergeMeasurements(existing, values), null, 2)}\n`);
-  console.log(`wrote ${Object.keys(values).length} line keys to ${MEASUREMENTS}`);
+  console.log(`wrote ${Object.keys(values).length} keys to ${MEASUREMENTS}`);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -183,7 +200,7 @@ async function measureBrowser(id, baseUrl, rows) {
     for (const row of rows) {
       const key = rowKey(row);
       const { results, error } = await runRowInDriver(driver, baseUrl, row);
-      if (results?.unavailable || (error && row.backend === 'webgpu' && isWebGpuMissing(error))) {
+      if (results?.unavailable || (error && row.case !== 'bin-1m' && row.backend === 'webgpu' && isWebGpuMissing(error))) {
         cells.push({ row, status: 'n/a', note: results?.unavailable ?? error });
       } else if (results?.runs) {
         cells.push({ row, status: 'ok', results });
@@ -244,11 +261,37 @@ export function renderTable(machine, browsers) {
   return lines.join('\n');
 }
 
+/** The binning table: one row per method and browser, plus the machine header. */
+export function renderBinTable(machine, browsers) {
+  const lines = [
+    `Machine: ${machine.model} (${machine.chip}, ${machine.memoryGb} GB), macOS ${machine.macos}, run on ${machine.date}.`,
+    '',
+    `Budget: every Chrome median < ${BIN_BUDGET_MS} ms (D17). Firefox and Safari are recorded, not required.`,
+    '',
+    '| Browser | Method | Median ms | p90 ms | Min ms | Max ms | Chrome budget |',
+    '| --- | --- | ---: | ---: | ---: | ---: | --- |',
+  ];
+  for (const b of browsers) {
+    const name = `${BROWSERS[b.id].name} ${b.version ?? ''}`.trim();
+    for (const cell of b.cells) {
+      const head = `| ${name} | ${cell.row.method} |`;
+      if (cell.status === 'ok') {
+        const r = cell.results;
+        const verdict = b.id === 'chrome' ? (r.median < BIN_BUDGET_MS ? 'met' : 'MISSED') : '';
+        lines.push(`${head} ${fmt(r.median)} | ${fmt(r.p90)} | ${fmt(r.min)} | ${fmt(r.max)} | ${verdict} |`);
+      } else {
+        lines.push(`${head} ${cell.status} | | | | |`);
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
 /** Replaces what is between the markers of `doc`; throws when a marker is missing. */
-export function replaceTable(doc, table) {
+export function replaceTable(doc, table, name = 'the doc') {
   const a = doc.indexOf(TABLE_START);
   const b = doc.indexOf(TABLE_END);
-  if (a < 0 || b < a) throw new Error(`${DOC} needs ${TABLE_START} and ${TABLE_END}`);
+  if (a < 0 || b < a) throw new Error(`${name} needs ${TABLE_START} and ${TABLE_END}`);
   return `${doc.slice(0, a + TABLE_START.length)}\n\n${table}\n\n${doc.slice(b)}`;
 }
 
@@ -261,16 +304,26 @@ async function runMac(ids, rows, write) {
     await page.close();
   }
   if (!write) return;
-  const doc = readFileSync(DOC, 'utf8');
-  writeFileSync(DOC, replaceTable(doc, renderTable(machineInfo(), browsers)));
-  console.log(`wrote the table in ${DOC}`);
+  const machine = machineInfo();
+  const only = (group) => browsers.map((b) => ({ ...b, cells: b.cells.filter((c) => (c.row.case === 'bin-1m') === (group === 'bin')) }));
+  const groups = [
+    { name: 'line', doc: LINE_DOC, render: renderTable },
+    { name: 'bin', doc: BIN_DOC, render: renderBinTable },
+  ];
+  for (const { name, doc, render } of groups) {
+    const part = only(name);
+    if (part.every((b) => b.cells.length === 0)) continue;
+    writeFileSync(doc, replaceTable(readFileSync(doc, 'utf8'), render(machine, part), doc));
+    console.log(`wrote the table in ${doc}`);
+  }
+  // Exit 0 when Chrome ran (D17); the budget is judged from the tables. For binning Chrome must
+  // have run every case.
   const chrome = browsers.find((b) => b.id === 'chrome');
-  if (!chrome || chrome.cells.some((c) => c.status !== 'ok')) {
-    // Exit 0 only when Chrome ran (D17); a missing Chrome is the one failure.
-    if (!chrome || chrome.cells.every((c) => c.status === 'not run')) {
-      console.error('Chrome did not run');
-      process.exitCode = 1;
-    }
+  const ran = (pred) => chrome?.cells.filter(pred) ?? [];
+  const isBin = (c) => c.row.case === 'bin-1m';
+  if (!chrome || chrome.cells.every((c) => c.status === 'not run') || ran(isBin).some((c) => c.status !== 'ok')) {
+    console.error('Chrome did not run all cases');
+    process.exitCode = 1;
   }
 }
 
