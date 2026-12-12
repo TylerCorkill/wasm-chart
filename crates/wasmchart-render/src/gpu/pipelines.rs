@@ -13,13 +13,18 @@ use super::stroke::DASH_TABLE_BYTES;
 /// Bytes of the uniform block `{ viewport_css: vec2<f32>, dpr: f32, linearize: f32 }`.
 pub const UNIFORM_SIZE: u64 = 16;
 
-/// The four pipelines and the bind group layouts of the uniforms they share.
+/// The pipelines (one per instance kind, plus solid-stroke variants of segment and join) and the
+/// bind group layouts of the uniforms they share.
 pub struct Pipelines {
     /// Group 0: the uniform block.
     pub globals_layout: wgpu::BindGroupLayout,
     /// Group 1 of the segment and join pipelines: one dash table (64 patterns).
     pub dash_layout: wgpu::BindGroupLayout,
     pipelines: [wgpu::RenderPipeline; 4],
+    solid_segment: wgpu::RenderPipeline,
+    solid_join: wgpu::RenderPipeline,
+    opaque_segment: wgpu::RenderPipeline,
+    opaque_join: wgpu::RenderPipeline,
 }
 
 const fn attr(format: VertexFormat, offset: u64, shader_location: u32) -> VertexAttribute {
@@ -95,20 +100,31 @@ impl Pipelines {
             attr(VertexFormat::Uint32, 40, 4),
         ];
 
+        // The solid variants read the colour as one word and unpack it after the vertex stage.
+        let mut segment_solid_attrs = segment_attrs;
+        segment_solid_attrs[2] = attr(VertexFormat::Uint32, 20, 2);
+        let mut join_solid_attrs = join_attrs;
+        join_solid_attrs[2] = attr(VertexFormat::Uint32, 32, 2);
+
         struct Spec<'a> {
             label: &'a str,
-            source: String,
+            module: &'a wgpu::ShaderModule,
+            vs: &'a str,
+            fs: &'a str,
             layout: &'a wgpu::PipelineLayout,
             stride: usize,
             attrs: &'a [VertexAttribute],
             topology: PrimitiveTopology,
+            blend: bool,
         }
         let common = include_str!("../../shaders/common.wgsl");
+        let module = |label: &str, source: String| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(label),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            })
+        };
         let make = |spec: Spec| {
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(spec.label),
-                source: wgpu::ShaderSource::Wgsl(spec.source.into()),
-            });
             let buffers = [Some(VertexBufferLayout {
                 array_stride: spec.stride as u64,
                 step_mode: VertexStepMode::Instance,
@@ -118,8 +134,8 @@ impl Pipelines {
                 label: Some(spec.label),
                 layout: Some(spec.layout),
                 vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("vs_main"),
+                    module: spec.module,
+                    entry_point: Some(spec.vs),
                     compilation_options: Default::default(),
                     buffers: &buffers,
                 },
@@ -134,13 +150,13 @@ impl Pipelines {
                     alpha_to_coverage_enabled: false,
                 },
                 fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some("fs_main"),
+                    module: spec.module,
+                    entry_point: Some(spec.fs),
                     compilation_options: Default::default(),
                     targets: &[Some(ColorTargetState {
                         format,
                         // The shaders output premultiplied colour.
-                        blend: Some(BlendState {
+                        blend: spec.blend.then_some(BlendState {
                             color: PREMULTIPLIED,
                             alpha: PREMULTIPLIED,
                         }),
@@ -152,49 +168,146 @@ impl Pipelines {
             })
         };
 
+        let rect = module(
+            "wasmchart rect",
+            include_str!("../../shaders/rect.wgsl").to_owned(),
+        );
+        let segment = module(
+            "wasmchart segment",
+            format!(
+                "{common}
+{}",
+                include_str!("../../shaders/segment.wgsl")
+            ),
+        );
+        let point = module(
+            "wasmchart point",
+            include_str!("../../shaders/point.wgsl").to_owned(),
+        );
+        let join = module(
+            "wasmchart join",
+            format!(
+                "{common}
+{}",
+                include_str!("../../shaders/join.wgsl")
+            ),
+        );
+        let strip = PrimitiveTopology::TriangleStrip;
+
         Pipelines {
             globals_layout,
             dash_layout,
             pipelines: [
                 make(Spec {
                     label: "wasmchart rect",
-                    source: include_str!("../../shaders/rect.wgsl").to_owned(),
+                    module: &rect,
+                    vs: "vs_main",
+                    fs: "fs_main",
                     layout: &plain_layout,
                     stride: RECT_STRIDE,
                     attrs: &rect_attrs,
-                    topology: PrimitiveTopology::TriangleStrip,
+                    topology: strip,
+                    blend: true,
                 }),
                 make(Spec {
                     label: "wasmchart segment",
-                    source: format!("{common}\n{}", include_str!("../../shaders/segment.wgsl")),
+                    module: &segment,
+                    vs: "vs_main",
+                    fs: "fs_main",
                     layout: &stroke_layout,
                     stride: SEGMENT_STRIDE,
                     attrs: &segment_attrs,
-                    topology: PrimitiveTopology::TriangleStrip,
+                    topology: strip,
+                    blend: true,
                 }),
                 make(Spec {
                     label: "wasmchart point",
-                    source: include_str!("../../shaders/point.wgsl").to_owned(),
+                    module: &point,
+                    vs: "vs_main",
+                    fs: "fs_main",
                     layout: &plain_layout,
                     stride: POINT_STRIDE,
                     attrs: &point_attrs,
-                    topology: PrimitiveTopology::TriangleStrip,
+                    topology: strip,
+                    blend: true,
                 }),
                 make(Spec {
                     label: "wasmchart join",
-                    source: format!("{common}\n{}", include_str!("../../shaders/join.wgsl")),
+                    module: &join,
+                    vs: "vs_main",
+                    fs: "fs_main",
                     layout: &stroke_layout,
                     stride: JOIN_STRIDE,
                     attrs: &join_attrs,
-                    topology: PrimitiveTopology::TriangleList,
+                    topology: strip,
+                    blend: true,
                 }),
             ],
+            // Solid strokes read no dash table, so they need only the globals group.
+            solid_segment: make(Spec {
+                label: "wasmchart solid segment",
+                module: &segment,
+                vs: "vs_solid",
+                fs: "fs_solid",
+                layout: &plain_layout,
+                stride: SEGMENT_STRIDE,
+                attrs: &segment_solid_attrs,
+                topology: strip,
+                blend: true,
+            }),
+            solid_join: make(Spec {
+                label: "wasmchart solid join",
+                module: &join,
+                vs: "vs_solid",
+                fs: "fs_solid",
+                layout: &plain_layout,
+                stride: JOIN_STRIDE,
+                attrs: &join_solid_attrs,
+                topology: strip,
+                blend: true,
+            }),
+            // Opaque solid strokes replace the target instead of blending over it: the same
+            // pixels (`a = 1` makes the blend a copy), without reading the target back. A
+            // million overlapping segments cost far less.
+            opaque_segment: make(Spec {
+                label: "wasmchart opaque segment",
+                module: &segment,
+                vs: "vs_solid",
+                fs: "fs_solid",
+                layout: &plain_layout,
+                stride: SEGMENT_STRIDE,
+                attrs: &segment_solid_attrs,
+                topology: strip,
+                blend: false,
+            }),
+            opaque_join: make(Spec {
+                label: "wasmchart opaque join",
+                module: &join,
+                vs: "vs_solid",
+                fs: "fs_solid",
+                layout: &plain_layout,
+                stride: JOIN_STRIDE,
+                attrs: &join_solid_attrs,
+                topology: strip,
+                blend: false,
+            }),
         }
     }
 
-    /// The pipeline for `kind`.
-    pub fn get(&self, kind: Kind) -> &wgpu::RenderPipeline {
-        &self.pipelines[kind.index()]
+    /// The pipeline for `kind`. With `solid`, segment and join draws get the variant that has no
+    /// dash support (no group 1); with `opaque` as well (every instance has alpha 1), the one
+    /// that does not blend. The other kinds have only one.
+    pub fn get(&self, kind: Kind, solid: bool, opaque: bool) -> &wgpu::RenderPipeline {
+        match (kind, solid && opaque) {
+            (Kind::Segment, true) => return &self.opaque_segment,
+            (Kind::Join, true) => return &self.opaque_join,
+            _ => {}
+        }
+        match (kind, solid) {
+            (Kind::Segment, true) => &self.solid_segment,
+            (Kind::Join, true) => &self.solid_join,
+            _ => &self.pipelines[kind.index()],
+        }
     }
 }
 

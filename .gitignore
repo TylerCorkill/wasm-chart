@@ -16,7 +16,7 @@ packages/conformance/wasm/
 *.pending-snap
 *.snap.new.*
 packages/conformance/test-results/
-
+.budgets/
 spikes/turbopack-trim/.next/
 spikes/turbopack-trim/next-env.d.ts
 spikes/turbopack-trim/rewrite-result.json
