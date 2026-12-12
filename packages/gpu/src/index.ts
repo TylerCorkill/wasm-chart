@@ -7,6 +7,7 @@ import {
   histogram,
   isSupported,
   line,
+  recoveryState,
   register,
   registerHooks,
   VERSION,
@@ -21,6 +22,7 @@ import {
   type MakeHandle,
 } from '@wasmchart/api';
 import { wrapGpuInit } from './gpu-init';
+import { gaveUp, loseDevice, watch, whenRecoveryChanges } from './recovery';
 
 const loader = /* @__PURE__ */ wrapGpuInit(
   /* @__PURE__ */ createLoader({
@@ -44,9 +46,20 @@ export const init: (options?: InitOptions) => Promise<void> = loader.init;
 
 // The handle lives as long as its chart (`destroy` frees it, dropping the WebGPU surface). Concurrent calls share the page's one device (WART-26).
 const makeHandle: MakeHandle<typeof glue> = async (wasm, canvas) => {
-  const handle = await wasm.gpu_handle_new(canvas);
-  canvas.dataset.wasmchartBackend = handle.backend();
-  return handle;
+  for (;;) {
+    // After a give-up (WART-40) the chart stays blank and never settles; `createChart` itself returned normally.
+    if (gaveUp()) return new Promise<never>(() => undefined);
+    try {
+      const handle = await wasm.gpu_handle_new(canvas);
+      watch(wasm);
+      canvas.dataset.wasmchartBackend = handle.backend();
+      return handle;
+    } catch (err) {
+      // A chart made during a loss waits for the recovery and tries again.
+      if (recoveryState() === 'ok') throw err;
+      await whenRecoveryChanges();
+    }
+  }
 };
 
 // A type change makes its handle inside the synchronous `update`, on the device the chart's
@@ -67,6 +80,8 @@ export const createChart: (el: HTMLElement, spec: ChartSpec) => Chart = /* @__PU
   loader,
   makeHandle,
   makeHandleSync,
+  // `chart[Symbol.for('wasmchart.test')].loseDevice()` (X7, WART-40); not in the `.d.ts`.
+  testHooks: { loseDevice },
 });
 
 export {

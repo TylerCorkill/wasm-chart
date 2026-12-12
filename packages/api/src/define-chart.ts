@@ -28,6 +28,8 @@ export interface WasmHandle {
   render(): void;
   /** The renderer a gpu handle resolved, `'webgpu'` or `'webgl2'`. A canvas handle has no such method. */
   backend?(): string;
+  /** Moves a gpu handle onto the page's new device after a loss (WART-40). A canvas handle has no such method. */
+  gpu_rebind?(): void;
   /** The built chart as an SVG document. */
   to_svg(): string;
   /** What the pointer at (`x`, `y`), canvas-relative CSS px, is over: `null` for nothing (WART-38). */

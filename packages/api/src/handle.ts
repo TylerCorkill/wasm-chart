@@ -9,6 +9,7 @@ import { createEvents, type ChartLeaveEvent, type ChartPointerEvent } from './ev
 import type { ChartSpec } from './generated/spec';
 import { hooks } from './hooks';
 import type { Loader } from './loader';
+import { recoveryState, trackChart } from './recovery';
 import { getChart } from './registry';
 import { firstAffectedStage, isPlainObject, mergeSpec, Stage, type EntryStage } from './spec-diff';
 import { warn } from './warn';
@@ -55,7 +56,8 @@ export interface Chart<S extends ChartSpec = ChartSpec> {
   /**
    * What draws this chart: `'canvas2d'` for `@wasmchart/canvas`; `'webgpu'` or `'webgl2'` for
    * `@wasmchart/gpu`, chosen once per page. `null` until the renderer is known, and when the
-   * GPU could not be acquired.
+   * GPU could not be acquired. It never changes after a GPU loss: charts are redrawn on the
+   * same backend, or stay blank when it cannot be recovered.
    */
   readonly backend: Backend | null;
   /**
@@ -96,6 +98,8 @@ export interface HandleConfig {
   makeHandle: (wasm: WasmExports, canvas: HTMLCanvasElement) => WasmHandle | Promise<WasmHandle>;
   /** Makes a handle without waiting, for a type change; defaults to `makeHandle` when that is synchronous. */
   makeHandleSync?: (wasm: WasmExports, canvas: HTMLCanvasElement) => WasmHandle;
+  /** Extra functions for the test hook (X7), e.g. the gpu package's `loseDevice`. */
+  testHooks?: Record<string, () => void>;
 }
 
 const DESTROYED = 'wasmchart: chart has been destroyed';
@@ -222,7 +226,10 @@ export class ChartHandle {
       counters: (): unknown => this.counters(),
       whenRendered: (): Promise<void> => this.whenRendered(),
       svg: (): string => this.svg(),
+      ...cfg.testHooks,
     };
+    // Redrawn by the page's GPU recovery (WART-40) until destroyed.
+    this.disposers.push(trackChart({ recover: () => this.recover() }));
     const chart: Chart = {
       update: (partial) => this.update(partial),
       setData: (seriesId, columns) => this.setData(seriesId, columns),
@@ -290,7 +297,8 @@ export class ChartHandle {
     this.slots = this.buildOn(h, this.spec, this.def);
     this.built = true;
     this.drainWarnings();
-    h.render();
+    // While the page recovers from a GPU loss the recovery draws it.
+    if (recoveryState() === 'ok') h.render();
   }
 
   /** Ingests the data of `spec`, builds it on `h` and returns the slot table. Frees what it made on failure. */
@@ -472,7 +480,8 @@ export class ChartHandle {
     if (this.destroyed || this.frame !== undefined) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = undefined;
-      if (!this.destroyed && this.h !== undefined) {
+      // During a GPU loss the chart stays dirty: the recovery draws its latest scene once.
+      if (!this.destroyed && this.h !== undefined && recoveryState() === 'ok') {
         try {
           this.h.render();
         } catch (err) {
@@ -492,9 +501,27 @@ export class ChartHandle {
   private settle(): void {
     if (this.loading && !this.destroyed) return;
     if (this.frame !== undefined) return;
+    // Nothing is rendered while the GPU is lost; after a give-up this never resolves (WART-40).
+    if (recoveryState() !== 'ok' && !this.destroyed) return;
     const waiting = this.waiters;
     this.waiters = [];
     for (const resolve of waiting) resolve();
+  }
+
+  /** After the page's GPU recovered: moves to the new device and draws the built scene once. */
+  private recover(): void {
+    const h = this.h;
+    if (this.destroyed || h === undefined) return;
+    try {
+      h.gpu_rebind?.();
+      if (this.built) {
+        this.cancelFrame();
+        h.render();
+      }
+    } catch (err) {
+      report(err);
+    }
+    this.settle();
   }
 
   private destroy(): void {
@@ -532,7 +559,9 @@ export class ChartHandle {
   }
 
   private whenRendered(): Promise<void> {
-    if (this.destroyed || (!this.loading && this.frame === undefined)) return Promise.resolve();
+    if (this.destroyed || (!this.loading && this.frame === undefined && recoveryState() === 'ok')) {
+      return Promise.resolve();
+    }
     return new Promise((resolve) => this.waiters.push(resolve));
   }
 

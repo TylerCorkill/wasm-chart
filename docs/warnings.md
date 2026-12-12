@@ -13,3 +13,4 @@ Rust-emitted codes are constants in `crates/wasmchart-core/src/warnings.rs`.
 | W022 | `<n> bins requested, clamped to 1000` | `bins.count`, a rule or `bins.width` asks for more than 1000 bins | WART-33 |
 | W040 | `init({ gpu }) is ignored by @wasmchart/canvas` | `@wasmchart/canvas`'s `init` gets any `gpu` value, even `{}`; printed once per page (JS only) | WART-39 |
 | W041 | `init({ gpu }) must be called before the first chart` | `@wasmchart/gpu`'s `init({ gpu })` runs after the first chart acquired its device; the value is ignored, once per page (JS only) | WART-39 |
+| W050 | `GPU lost and could not be recovered` | GPU device or context lost and 3 recovery attempts failed (once per page) | WART-40 |

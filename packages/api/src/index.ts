@@ -6,6 +6,7 @@ export { createChartFactory, type MakeHandle } from './create-chart';
 export type { Backend, Chart, DeepPartial } from './handle';
 export { createInit, isSupported, probeCanvas2d, probeWebGl2, probeWebGpuAdapter } from './support';
 export { registerHooks, type Hooks } from './hooks';
+export { liveCharts, recoveryState, setRecoveryState, type RecoveryState } from './recovery';
 export type {
   ChartItem,
   ChartLeaveEvent,

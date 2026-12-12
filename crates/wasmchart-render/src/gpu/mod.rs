@@ -378,6 +378,22 @@ mod renderer {
             })
         }
 
+        /// Moves this renderer onto the page's current device after a loss (WART-40): a new
+        /// surface or bitmap context on the same canvas, new pipelines, uniforms and buffers.
+        /// Nothing is drawn; the next `render` uploads the scene again. On failure the renderer
+        /// is unchanged.
+        pub fn rebind(&mut self) -> Result<(), RenderError> {
+            let shared = GpuShared::current()
+                .ok_or_else(|| device_err("the gpu device is not ready yet"))?;
+            let mut fresh = Self::with_shared(self.canvas.clone(), shared)?;
+            if self.capture.is_some() {
+                fresh.set_capture(true);
+            }
+            fresh.reported = false;
+            *self = fresh;
+            Ok(())
+        }
+
         /// The canvas this renderer draws on.
         pub fn canvas(&self) -> &HtmlCanvasElement {
             &self.canvas

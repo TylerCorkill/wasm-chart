@@ -37,3 +37,7 @@ A 0.5% budget is sparse: on `empty-axes` a 1 px shift of every line stays inside
 ## Reading a failure
 
 On failure the spec writes `actual.png`, `expected.png` and `diff.png` (changed pixels in red) to `packages/conformance/test-results/<case>/<project>-<package>@<dpr>/`. CI uploads that folder as the artifact `conformance-<project>` (failed runs only). `actual.png` is the renderer's canvas, `expected.png` the SVG snapshot, both in device pixels.
+
+## Simulating a GPU loss
+
+`chart[Symbol.for('wasmchart.test')].loseDevice()` (`@wasmchart/gpu` only, test hook, not in the `.d.ts`) destroys the page's WebGPU device, or loses and restores the shared WebGL2 context; every chart redraws from its built scene and `whenRendered()` waits for that draw (`tests/gpu-loss.spec.ts`).
