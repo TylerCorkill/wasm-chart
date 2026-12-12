@@ -45,5 +45,10 @@ export default defineConfig({
       url: 'http://localhost:4173',
       reuseExistingServer: !process.env.CI,
     },
+    {
+      command: 'pnpm --filter wasmchart-playground dev --port 5173 --strictPort',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !process.env.CI,
+    },
   ],
 });

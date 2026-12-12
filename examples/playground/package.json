@@ -1,0 +1,11 @@
+{
+  "name": "wasmchart-playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@wasmchart/canvas": "workspace:*"
+  }
+}

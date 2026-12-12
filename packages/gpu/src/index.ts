@@ -1,5 +1,12 @@
 import * as glue from '../wasm/gpu.js';
-import { createLoader, VERSION, type InitOptions } from '@wasmchart/api';
+import {
+  createChartFactory,
+  createLoader,
+  VERSION,
+  type Chart,
+  type InitOptions,
+  type MakeRenderer,
+} from '@wasmchart/api';
 
 const loader = /* @__PURE__ */ createLoader({
   defaultWasmUrl: () => new URL('./gpu.wasm', import.meta.url),
@@ -12,4 +19,17 @@ const loader = /* @__PURE__ */ createLoader({
  * that must happen before the first chart or `init()` call.
  */
 export const init: (options?: InitOptions) => Promise<void> = loader.init;
-export { VERSION, type InitOptions };
+
+// Draws nothing yet: WART-9 wires this to the wgpu clear (A4).
+const makeRenderer: MakeRenderer<typeof glue> = () => {};
+
+/**
+ * Creates a chart in `el`: appends a canvas sized to `el` and draws once the engine is
+ * loaded. Returns at once; load and draw errors are reported with `console.error`.
+ */
+export const createChart: (el: HTMLElement, spec: object) => Chart = /* @__PURE__ */ createChartFactory({
+  loader,
+  makeRenderer,
+});
+
+export { VERSION, type Chart, type InitOptions };

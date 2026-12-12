@@ -11,8 +11,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES = ['canvas', 'gpu'];
 const REQUIRED = ['index.js', 'index.d.ts', 'element.js', 'element.d.ts', 'auto.js', 'auto.d.ts'];
 const PRIVATE_NAME = '@wasmchart/api';
-const PUBLIC_EXPORTS = ['init', 'InitOptions', 'VERSION'];
-const FORBIDDEN_IN_TYPES = ['createLoader', PRIVATE_NAME];
+const PUBLIC_EXPORTS = ['init', 'InitOptions', 'VERSION', 'createChart', 'Chart'];
+const FORBIDDEN_IN_TYPES = ['createLoader', 'createChartFactory', PRIVATE_NAME];
 
 function walk(dir) {
   const out = [];

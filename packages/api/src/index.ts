@@ -2,3 +2,4 @@
 export const VERSION = '0.0.0';
 
 export { createLoader, type Glue, type InitOptions, type Loader } from './loader';
+export { createChartFactory, type Chart, type MakeRenderer } from './create-chart';
