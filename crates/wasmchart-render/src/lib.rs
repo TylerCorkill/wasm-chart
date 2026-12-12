@@ -21,12 +21,12 @@ pub mod svg;
 #[cfg(feature = "svg")]
 pub use svg::{SvgOptions, render_svg};
 
-/// Snapshot harness (`assert_svg_snapshot!`) over insta.
-#[cfg(feature = "testing")]
-pub mod testing;
 /// GPU renderer (`GpuRenderer`): instance-buffer batching on wgpu.
 #[cfg(feature = "wgpu")]
 pub mod gpu;
+/// Snapshot harness (`assert_svg_snapshot!`) over insta.
+#[cfg(feature = "testing")]
+pub mod testing;
 
 use wasmchart_core::scene::{Scene, Size};
 
