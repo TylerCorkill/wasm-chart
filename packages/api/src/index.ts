@@ -13,3 +13,5 @@ export {
   type NormalizedColumns,
 } from './data/columns';
 export { ingest, type DataSetHandle, type GlueExports } from './data/ingest';
+
+export type * from './generated/spec';

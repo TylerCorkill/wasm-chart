@@ -12,3 +12,6 @@ playwright-report/
 test-results/
 spikes/trim/out/
 packages/conformance/wasm/
+*.snap.new
+*.pending-snap
+*.snap.new.*

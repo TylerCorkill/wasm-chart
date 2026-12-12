@@ -31,6 +31,7 @@ jobs:
       - run: cargo clippy -p wasmchart-wasm --target wasm32-unknown-unknown --features gpu -- -D warnings
       - run: cargo test --workspace
       - run: TZ=America/New_York cargo test -p wasmchart-core --test time_local
+      - run: cargo test -p wasmchart-render --features testing
       - run: scripts/check-core-deps.sh
 
   build:
@@ -60,6 +61,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm check:ssr
+      - name: Generated spec types are up to date (WART-12)
+        run: pnpm gen:types && git diff --exit-code packages/api/src/generated && test -z "$(git status --porcelain packages/api/src/generated)"
       - name: Size report
         run: |
           node scripts/size-report.mjs

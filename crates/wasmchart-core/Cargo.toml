@@ -11,7 +11,16 @@ workspace = true
 
 [dependencies]
 serde = { version = "=1.0.228", features = ["derive"] }
-serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
+serde_json = { version = "=1.0.154", features = ["float_roundtrip", "preserve_order"] }
+serde_path_to_error = "=0.1.20"
+tsify-next = { version = "=0.5.6", optional = true, default-features = false, features = ["js"] }
+wasm-bindgen = { version = "=0.2.130", optional = true }
+serde-wasm-bindgen = { version = "=0.6.5", optional = true }
+
+[features]
+default = []
+# Derives TypeScript declarations (`Tsify`) on the spec types; enabled only by wasmchart-wasm.
+ts = ["dep:tsify-next", "dep:wasm-bindgen", "dep:serde-wasm-bindgen"]
 
 # Local time zone for native builds only; the wasm build gets its zone from JS (D1).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

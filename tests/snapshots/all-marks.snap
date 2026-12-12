@@ -1,0 +1,6 @@
+---
+source: crates/wasmchart-render/tests/svg_snapshots.rs
+expression: svg.into_bytes()
+extension: svg
+snapshot_kind: binary
+---
