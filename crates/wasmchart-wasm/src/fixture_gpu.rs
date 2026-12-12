@@ -26,6 +26,19 @@ struct Entry {
     last_ms: Cell<f64>,
 }
 
+/// Logs a Rust panic's message and location to `console.error` once per page. Without it a panic
+/// in the wasm module is only an opaque `unreachable` page error.
+fn log_panics() {
+    thread_local! {
+        static HOOKED: Cell<bool> = const { Cell::new(false) };
+    }
+    if !HOOKED.with(|h| h.replace(true)) {
+        std::panic::set_hook(Box::new(|info| {
+            web_sys::console::error_1(&JsValue::from_str(&format!("wasmchart panic: {info}")));
+        }));
+    }
+}
+
 fn now_ms() -> f64 {
     web_sys::window()
         .and_then(|w| w.performance())
@@ -55,7 +68,9 @@ fn cached(canvas: &HtmlCanvasElement) -> Option<Rc<RefCell<GpuRenderer>>> {
 /// The backend preference stored by `set_gpu_backend_pref` is read only by the first renderer of
 /// the page (the backend is page-level); every renderer is cached per canvas and shares the
 /// page's one device (WART-26). Rejects with an `Error` whose message is the `Debug` form of
-/// the `RenderError` (for example `WebGpuUnavailable`).
+/// the `RenderError` (for example `WebGpuUnavailable`), and with the reason when the GPU device is
+/// lost (before the frame, or while drawing it). A lost device is replaced by the next canvas that
+/// renders for the first time.
 #[wasm_bindgen]
 pub async fn fixture_render_gpu(
     canvas: HtmlCanvasElement,
@@ -64,6 +79,7 @@ pub async fn fixture_render_gpu(
     css_h: f32,
     dpr: f32,
 ) -> Result<(), JsError> {
+    log_panics();
     let scene = Scene::from_json(&scene_json).map_err(|e| JsError::new(&e.to_string()))?;
     let renderer = match cached(&canvas) {
         Some(r) => r,
@@ -102,7 +118,28 @@ pub async fn fixture_render_gpu(
         }
     });
     LAST.with(|l| l.set(Some((r.stats(), r.backend()))));
-    Ok(())
+    match r.lost() {
+        Some(why) => Err(JsError::new(&format!("the gpu device was lost {why}"))),
+        None => Ok(()),
+    }
+}
+
+/// Destroys the page's GPU device the way a driver reset or a browser would (`GPUDevice.destroy()`),
+/// to test how renderers behave afterwards. Returns false when no device exists yet.
+#[wasm_bindgen]
+pub fn fixture_gpu_destroy_device() -> bool {
+    let Some(shared) = wasmchart_render::gpu::GpuShared::current() else {
+        return false;
+    };
+    shared.device().destroy();
+    true
+}
+
+/// Why the page's GPU device was lost, or `null` while it is usable or absent. The browser reports
+/// a loss a moment after it happened, so tests poll this after `fixture_gpu_destroy_device`.
+#[wasm_bindgen]
+pub fn fixture_gpu_lost() -> Option<String> {
+    wasmchart_render::gpu::GpuShared::current().and_then(|s| s.lost())
 }
 
 /// `{ drawCalls, instances, backend }` of the last frame of the most recently used renderer, or

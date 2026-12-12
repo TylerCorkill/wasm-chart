@@ -125,6 +125,7 @@ Vitest in `packages/cli/tests/` (X12): `next build` on a temp copy of the fixtur
 Choose the simplest option that meets the acceptance criteria and explain it in the PR description. Stop only if an acceptance criterion cannot be met at all; then leave the ticket blocked with a written note and move on (docs/decisions.md D12).
 
 ## Notes
+- Spike finding (WART-55): the report is `docs/spikes/turbopack-trim.md` and it is positive for the rename + rewrite. The marker finding (question 6) affects chart detection here too: needs re-grooming together with WART-43.
 - Assumed (round 4): the `wasmchart: ` prefix goes on every message except the `Usage:` line itself; `.wasm` files not starting with `canvas`/`gpu` are never trimmed but are covered by verification; the CLI version is the fixed-group version read into the bundle at build time; CI is Linux only; symlinks under `.next` are not followed.
 - Assumed: WART-55 merged with a positive report (it wins where it differs); tsup config, `engines.node` and `binaryen` pin copied from WART-3/4/43, `@wasmchart/trim` bundled with `noExternal`; tests run the built `dist` bin (a `pretest` build); CI Linux only, symlinks not followed; text rewriting is UTF-8 `replaceAll`, a file counts as changed only if its content differs.
 - Spike report: `docs/spikes/turbopack-trim.md` (WART-55).
