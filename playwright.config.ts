@@ -50,5 +50,11 @@ export default defineConfig({
       url: 'http://localhost:5173',
       reuseExistingServer: !process.env.CI,
     },
+    {
+      // The shared fixture page (X15). Run `pnpm build:wasm:test` first.
+      command: 'pnpm --filter wasmchart-conformance dev --port 4174 --strictPort',
+      url: 'http://localhost:4174',
+      reuseExistingServer: !process.env.CI,
+    },
   ],
 });

@@ -1,5 +1,14 @@
 import * as glue from '../wasm/gpu.js';
-import { createChartFactory, createLoader, VERSION, type Chart, type MakeRenderer } from '@wasmchart/api';
+import {
+  ChartSpecError,
+  createChartFactory,
+  createLoader,
+  VERSION,
+  type Chart,
+  type ColumnInput,
+  type DataInput,
+  type MakeRenderer,
+} from '@wasmchart/api';
 import { wrapGpuInit, type InitOptions } from './gpu-init';
 
 const loader = /* @__PURE__ */ wrapGpuInit(
@@ -40,4 +49,4 @@ export const createChart: (el: HTMLElement, spec: object) => Chart = /* @__PURE_
   makeRenderer,
 });
 
-export { VERSION, type Chart, type InitOptions };
+export { ChartSpecError, VERSION, type Chart, type ColumnInput, type DataInput, type InitOptions };

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
+    "build:wasm:test": "node scripts/build-wasm-test.mjs",
     "build": "pnpm build:wasm && pnpm --filter \"./packages/*\" -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run --passWithNoTests",
@@ -29,6 +30,7 @@
     "tsup": "9.0.0",
     "typescript": "6.0.3",
     "vite": "8.4.1",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "wabt": "1.0.39"
   }
 }
