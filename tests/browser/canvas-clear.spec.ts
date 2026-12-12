@@ -4,6 +4,7 @@ import { centrePixel, readPixel } from './helpers/pixels';
 const PLAYGROUND = 'http://localhost:5173/';
 const CANVAS = '#chart canvas';
 const WHITE = [255, 255, 255, 255];
+// The @wasmchart/gpu case lives in gpu-clear.spec.ts (WART-9).
 
 for (const deviceScaleFactor of [1, 2]) {
   test.describe(`deviceScaleFactor ${deviceScaleFactor}`, () => {
@@ -20,7 +21,7 @@ for (const deviceScaleFactor of [1, 2]) {
         })
         .toBeGreaterThan(0);
 
-      // Computed, not hard-coded: WART-9 may resize the container.
+      // Computed, not hard-coded: the container is 100% wide (WART-9).
       const size = await page.evaluate((sel) => {
         const chart = document.getElementById('chart')!;
         const canvas = document.querySelector<HTMLCanvasElement>(sel)!;
@@ -43,9 +44,5 @@ for (const deviceScaleFactor of [1, 2]) {
       expect(centre).toEqual(WHITE);
       expect(corner).toEqual(WHITE);
     });
-
-    // WART-9 wires the gpu package's createChart to the wgpu clear; it should replace or
-    // un-skip this case (https://linear.app/theboiler/issue/WART-9).
-    test.skip('@wasmchart/gpu: createChart clears the canvas', async () => {});
   });
 }

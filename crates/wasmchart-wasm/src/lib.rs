@@ -12,8 +12,18 @@ pub fn version() -> String {
     wasmchart_core::VERSION.to_string()
 }
 
+// The browser-only GPU code (wgpu canvas surfaces) exists only on wasm32; the backend
+// preference cell is plain Rust so `cargo test --features gpu` can test it natively.
+#[cfg(all(feature = "gpu", target_arch = "wasm32"))]
+mod gpu;
 #[cfg(feature = "gpu")]
+mod gpu_pref;
+#[cfg(all(feature = "gpu", target_arch = "wasm32"))]
+mod gpu_shared;
+#[cfg(all(feature = "gpu", target_arch = "wasm32"))]
 mod spike_gpu;
+#[cfg(all(feature = "gpu", target_arch = "wasm32"))]
+pub use gpu::{Handle, gpu_handle_new, set_gpu_backend_pref};
 
 #[cfg(feature = "canvas")]
 mod canvas;

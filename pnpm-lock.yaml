@@ -230,6 +230,9 @@ importers:
       '@wasmchart/canvas':
         specifier: workspace:*
         version: link:../../packages/canvas
+      '@wasmchart/gpu':
+        specifier: workspace:*
+        version: link:../../packages/gpu
 
   packages/api: {}
 

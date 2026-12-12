@@ -3,9 +3,20 @@
   <head>
     <meta charset="utf-8" />
     <title>wasmchart playground</title>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="chart" style="width: 600px; height: 300px"></div>
+    <fieldset id="renderer">
+      <legend>Renderer</legend>
+      <label><input type="radio" name="renderer" value="canvas" /> Canvas2D (@wasmchart/canvas)</label>
+      <label><input type="radio" name="renderer" value="gpu" /> GPU (@wasmchart/gpu)</label>
+      <label><input type="radio" name="renderer" value="gpu-webgl2" /> GPU, forced WebGL2</label>
+    </fieldset>
+    <label for="spec">Spec (JSON)</label>
+    <textarea id="spec" rows="6" spellcheck="false">{}</textarea>
+    <p id="spec-error"></p>
+    <p id="status"></p>
+    <div id="chart"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
