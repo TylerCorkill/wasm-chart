@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>wasmchart accessibility test page</title>
+  </head>
+  <body style="margin: 0; background: #ffffff">
+    <main>
+      <h1>Chart</h1>
+      <div id="chart" style="width: 600px; height: 300px"></div>
+    </main>
+    <script type="module">
+      // WART-41: one chart through the public API of a package, test wasm (X7, X15).
+      // Query: `chart=line|histogram`, `pkg=canvas|gpu`. `window.a11yPage.ready` resolves after
+      // the first frame; `window.a11yPage.chart` is the chart.
+      const params = new URLSearchParams(location.search);
+      const pkgName = params.get('pkg') === 'gpu' ? 'gpu' : 'canvas';
+      const kind = params.get('chart') === 'histogram' ? 'histogram' : 'line';
+      window.a11yPage = {
+        ready: (async () => {
+          const pkg = await (pkgName === 'gpu' ? import('/packages/gpu/src/index.ts') : import('/packages/canvas/src/index.ts'));
+          await pkg.init({ wasm: `/packages/conformance/wasm/${pkgName}.test.wasm` });
+          pkg.register(pkg.line, pkg.histogram);
+          const { Gen, walk } = await import('/tests/fixtures/gen.ts');
+          const gen = new Gen(42);
+          const spec =
+            kind === 'line'
+              ? {
+                  type: 'line',
+                  title: 'p95 latency',
+                  x: { field: 't' },
+                  y: { field: 'ms' },
+                  series: [{ id: 'a', name: 'Series a', data: { t: Float64Array.from({ length: 50 }, (_, i) => i), ms: walk(gen, 50) } }],
+                }
+              : { type: 'histogram', data: { values: Float64Array.from({ length: 500 }, () => gen.normal()) } };
+          const chart = pkg.createChart(document.getElementById('chart'), spec);
+          window.a11yPage.chart = chart;
+          await chart[Symbol.for('wasmchart.test')].whenRendered();
+        })(),
+      };
+    </script>
+  </body>
+</html>
