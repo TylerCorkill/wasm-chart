@@ -55,6 +55,8 @@ jobs:
           tool: wasm-bindgen@${{ steps.wbg.outputs.version }}
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm build
+      - name: No chart dispatch in the wasm source, no test chart in the release wasm (WART-28)
+        run: pnpm check:exports
       - run: pnpm check:dist
       - name: No test-only exports in the release wasm (X15)
         run: node scripts/check-no-fixtures.mjs

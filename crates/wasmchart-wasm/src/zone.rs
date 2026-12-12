@@ -8,7 +8,8 @@ use wasm_bindgen::prelude::*;
 use wasmchart_core::scale::TimeZone;
 
 /// The viewer's local zone, read from a JS `Date`.
-// WART-29/30 wire it into the line chart; until then only the fixture export uses it.
+// Charts' time axes use it through `Handle::build` (WART-28), which exists only in a browser
+// build; natively only the fixture export uses it.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct JsLocal;

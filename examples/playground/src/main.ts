@@ -69,7 +69,9 @@ async function render(spec: object): Promise<void> {
   try {
     createChart(container, spec);
   } catch (err) {
+    // Until WART-30 registers a chart, every spec ends here: show the ChartSpecError.
     specError.textContent = err instanceof Error ? err.message : String(err);
+    setStatus(pkg, pkg === 'canvas' ? 'canvas2d' : 'pending');
     return;
   }
   if (pkg === 'canvas') {

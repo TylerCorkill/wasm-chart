@@ -14,6 +14,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run --passWithNoTests",
     "check:dist": "node scripts/check-dist.mjs",
+    "check:exports": "node scripts/check-chart-exports.mjs",
     "check:ssr": "node scripts/ssr-import-check.mjs",
     "perf:webgl2-transfer": "node scripts/perf/webgl2-transfer.mjs",
     "spike:wgpu": "pnpm --filter wasmchart-spike-wgpu exec node check.mjs",
