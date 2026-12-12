@@ -10,6 +10,19 @@ export interface WarningEntry {
 
 let enabled = true;
 const printed = new WeakMap<object, Set<string>>();
+const pagePrinted = new Set<string>();
+
+/**
+ * Prints `[wasmchart Wnnn] message` with `console.warn`, once per page: the same line is not
+ * printed twice. Nothing is printed, and nothing remembered, while warnings are off.
+ */
+export function warnPage(code: string, message: string): void {
+  if (!enabled) return;
+  const line = `[wasmchart ${code}] ${message}`;
+  if (pagePrinted.has(line)) return;
+  pagePrinted.add(line);
+  console.warn(line);
+}
 
 /** Turns all warning output on or off (`init({ warnings: false })`, WART-39). On by default. */
 export function setWarningsEnabled(on: boolean): void {

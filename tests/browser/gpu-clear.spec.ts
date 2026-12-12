@@ -42,17 +42,11 @@ test('forcing WebGL2 draws the dummy chart', async ({ page }) => {
   await expectGpuChart(page, 'gpuBackend=webgl2', 'webgl2');
 });
 
-test('forcing webgpu without WebGPU logs the SDK error and stays pending', async ({ page }, testInfo) => {
+test('forcing webgpu without WebGPU rejects init and stays pending', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium-webgl2', 'WebGPU exists in this project');
-  const errors: string[] = [];
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(msg.text());
-  });
   await page.goto(`${TEST_CHART}?pkg=gpu&gpuBackend=webgpu`);
-  await expect
-    .poll(() => errors.find((e) => e.startsWith('wasmchart:') && e.includes(WEBGPU_UNAVAILABLE)) ?? null)
-    .not.toBeNull();
+  await expect(page.locator('#spec-error')).toContainText(WEBGPU_UNAVAILABLE);
   await expect(page.locator('#status')).toHaveText('package: gpu · backend: pending');
-  await expect(page.locator(CANVAS)).not.toHaveAttribute('data-wasmchart-backend');
+  await expect(page.locator(CANVAS)).toHaveCount(0);
   test.info().annotations.push({ type: 'backend', description: 'forced webgpu: unavailable (expected)' });
 });
