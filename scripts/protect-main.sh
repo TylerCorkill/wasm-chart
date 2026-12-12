@@ -2,9 +2,9 @@
 # Requires the gating CI jobs on main (WART-10). Re-run when required job names change (X19).
 # Needs a gh login with admin rights on the repo.
 set -euo pipefail
-REPO="TylerCorkill/Wasm-chart"
-CHECKS=("rust" "build" "browser (chromium-webgl2)")
-# Add "browser (chromium-webgpu)" here once that lane is gating.
+REPO="TylerCorkill/wasm-chart"
+CHECKS=("rust" "build" "browser (chromium-webgl2)" "browser (chromium-webgpu)")
+# browser (chromium-webgpu) is gating: the runner found a WebGPU adapter in 3 consecutive runs.
 
 contexts=$(printf '%s\n' "${CHECKS[@]}" | jq -R . | jq -s -c .)
 body=$(jq -n --argjson contexts "$contexts" '{

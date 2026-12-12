@@ -15,4 +15,4 @@ Charts for the web, rendered by a Rust engine compiled to WebAssembly. Two npm p
 
 - `pnpm test`: unit tests (Vitest). `cargo test --workspace`: Rust tests.
 - `pnpm test:browser`: Playwright, after `pnpm build` (the specs use the built `dist/`). One root config with four projects: `chromium-webgpu`, `chromium-webgl2`, `firefox`, `webkit`.
-- CI (`.github/workflows/ci.yml`) runs `rust`, `build` and one `browser (<project>)` job per project. Gating: `rust`, `build`, `browser (chromium-webgl2)`. Non-gating: `browser (firefox)` and `browser (webkit)` until WART-51, and `browser (chromium-webgpu)` while the runner has no WebGPU adapter.
+- CI (`.github/workflows/ci.yml`) runs `rust`, `build` and one `browser (<project>)` job per project. Gating: `rust`, `build`, `browser (chromium-webgl2)`, `browser (chromium-webgpu)` (the runner's software WebGPU adapter). Non-gating: `browser (firefox)` and `browser (webkit)` until WART-51. Firefox has no WebGL2 on the runner, so that one assertion is skipped there.
