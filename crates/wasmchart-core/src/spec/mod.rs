@@ -15,7 +15,7 @@ mod tests;
 use serde::{Deserialize, Serialize};
 
 pub use common::{AxisSpec, CommonSpec, DataSlot, Normalize, ScaleKind, ThemeName};
-pub use histogram::{BinMethod, BinsSpec, HistogramSpec};
+pub use histogram::{BinMethod, BinsSpec, HistogramSpec, validate_bins};
 pub use line::{CurveKind, LineSpec, SeriesSpec};
 pub use validate::{Validate, parse_value};
 
