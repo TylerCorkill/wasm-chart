@@ -45,6 +45,8 @@
 pub mod batch;
 pub mod buffers;
 pub mod pipelines;
+#[cfg(target_arch = "wasm32")]
+pub mod shared;
 
 /// Which backend the caller wants; the string form is what `init({ gpu: { backend } })` stores.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -100,53 +102,60 @@ pub struct FrameStats {
 
 #[cfg(target_arch = "wasm32")]
 pub use renderer::GpuRenderer;
+#[cfg(target_arch = "wasm32")]
+pub use shared::GpuShared;
 
 /// The wgpu-backed renderer; browser only, because wgpu's canvas surfaces exist only on wasm32.
 #[cfg(target_arch = "wasm32")]
 mod renderer {
+    use std::rc::Rc;
+
     use wasm_bindgen::JsValue;
     use wasmchart_core::scene::{Color, Scene, Size};
-    use web_sys::HtmlCanvasElement;
+    use web_sys::{HtmlCanvasElement, ImageBitmapRenderingContext};
     use wgpu::util::DeviceExt;
 
     use super::batch::{self, Kind};
     use super::buffers::GrowBuffer;
     use super::pipelines::{Pipelines, UNIFORM_SIZE};
+    use super::shared::{GpuShared, context_as, pick_format, sample_count_for, surface_config};
     use super::{Backend, BackendPref, FrameStats};
     use crate::{RenderError, Renderer};
 
-    const MSAA: u32 = 4;
-
-    /// Draws scenes through wgpu. One device per renderer. The canvas's CSS size is the caller's
-    /// job; `render` sets its backing store to `round(size * dpr)` on a change.
+    /// Draws scenes through wgpu. The device, queue and pipelines come from the page's
+    /// [`GpuShared`]; this holds one chart's canvas, its surface (WebGPU) or bitmap context
+    /// (WebGL2), instance buffers and uniforms. The canvas's CSS size is the caller's job;
+    /// `render` sets its backing store to `round(size * dpr)`.
     pub struct GpuRenderer {
         canvas: HtmlCanvasElement,
-        // Kept alive: dropping the adapter or instance lets the browser collect them, and a
-        // WebGPU device whose adapter is gone is lost ("A valid external Instance reference no
-        // longer exists" in Chromium), which draws nothing without any error.
-        _instance: wgpu::Instance,
-        _adapter: wgpu::Adapter,
-        device: wgpu::Device,
-        queue: wgpu::Queue,
-        surface: wgpu::Surface<'static>,
-        config: wgpu::SurfaceConfiguration,
-        backend: Backend,
+        shared: Rc<GpuShared>,
+        target: Target,
+        format: wgpu::TextureFormat,
         linearize: bool,
         sample_count: u32,
-        max_buffer_size: u64,
-        max_texture_dimension: u32,
-        pipelines: Pipelines,
+        pipelines: Rc<Pipelines>,
         uniform: wgpu::Buffer,
         globals: wgpu::BindGroup,
         buffers: [Vec<GrowBuffer>; 3],
-        /// Backing size the surface is configured for; `None` until the first frame.
-        configured: Option<(u32, u32)>,
-        msaa: Option<wgpu::TextureView>,
         stats: FrameStats,
         reported: bool,
         /// Whether the surface can be copied from (`COPY_SRC`).
         can_capture: bool,
         capture: Option<CaptureBuffer>,
+    }
+
+    /// Where a chart's frames end up.
+    enum Target {
+        /// WebGPU: the chart's own surface on the shared device.
+        Surface {
+            surface: wgpu::Surface<'static>,
+            config: wgpu::SurfaceConfiguration,
+            /// Backing size the surface is configured for; `None` until the first frame.
+            configured: Option<(u32, u32)>,
+        },
+        /// WebGL2: frames are drawn on the shared OffscreenCanvas and handed to this canvas's
+        /// `bitmaprenderer` context.
+        Bitmap(ImageBitmapRenderingContext),
     }
 
     /// The staging buffer of the last captured frame.
@@ -209,35 +218,6 @@ mod renderer {
         RenderError::Device(e.to_string())
     }
 
-    fn adapter_backend(adapter: &wgpu::Adapter) -> Backend {
-        match adapter.get_info().backend {
-            wgpu::Backend::BrowserWebGpu => Backend::WebGpu,
-            _ => Backend::WebGl2,
-        }
-    }
-
-    fn instance(backends: wgpu::Backends) -> wgpu::Instance {
-        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
-        desc.backends = backends;
-        wgpu::Instance::new(desc)
-    }
-
-    async fn request_device(
-        adapter: &wgpu::Adapter,
-    ) -> Result<(wgpu::Device, wgpu::Queue), RenderError> {
-        let adapter_limits = adapter.limits();
-        let mut limits =
-            wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits.clone());
-        limits.max_buffer_size = adapter_limits.max_buffer_size;
-        adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                required_limits: limits,
-                ..Default::default()
-            })
-            .await
-            .map_err(device_err)
-    }
-
     /// sRGB-encoded channel in 0..1 to linear.
     fn to_linear(c: f64) -> f64 {
         if c <= 0.04045 {
@@ -263,161 +243,86 @@ mod renderer {
     }
 
     impl GpuRenderer {
-        /// Creates the renderer for `canvas`. The canvas must not hold another context type.
-        ///
-        /// - `Auto`: WebGPU when an adapter exists and a device can be made, else WebGL2.
-        /// - `WebGpu`: WebGPU only; `RenderError::WebGpuUnavailable` without an adapter.
-        /// - `WebGl2`: the GL backend only.
-        ///
-        /// The WebGPU adapter and device are made before the canvas gets a context, so a failed
-        /// attempt leaves the canvas free for the WebGL2 fallback.
+        /// Creates the renderer for `canvas`, creating the page's [`GpuShared`] first when this
+        /// is the first chart. `pref` matters only to that first call: the backend is
+        /// page-level, so later charts get the backend the page already has. The canvas must not
+        /// hold another context type: on WebGPU it gets a `webgpu` context, on WebGL2 a
+        /// `bitmaprenderer` one, never both.
         pub async fn new(
             canvas: HtmlCanvasElement,
             pref: BackendPref,
         ) -> Result<Self, RenderError> {
-            let webgpu = match pref {
-                BackendPref::WebGl2 => false,
-                BackendPref::WebGpu | BackendPref::Auto => {
-                    wgpu::util::is_browser_webgpu_supported().await
-                }
-            };
-            if pref == BackendPref::WebGpu && !webgpu {
-                return Err(RenderError::WebGpuUnavailable);
-            }
-            if webgpu {
-                let inst = instance(wgpu::Backends::BROWSER_WEBGPU);
-                let made = match inst
-                    .request_adapter(&wgpu::RequestAdapterOptions::default())
-                    .await
-                {
-                    Ok(adapter) => request_device(&adapter).await.map(|(d, q)| (adapter, d, q)),
-                    Err(_) if pref == BackendPref::WebGpu => {
-                        return Err(RenderError::WebGpuUnavailable);
-                    }
-                    Err(e) => Err(device_err(e)),
-                };
-                match made {
-                    Ok((adapter, device, queue)) => {
-                        let surface = inst
-                            .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
-                            .map_err(device_err)?;
-                        return Self::finish(canvas, inst, adapter, device, queue, surface);
-                    }
-                    Err(e) if pref == BackendPref::WebGpu => return Err(e),
-                    Err(_) => {}
-                }
-            }
-            let inst = instance(wgpu::Backends::GL);
-            let surface = inst
-                .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
-                .map_err(device_err)?;
-            let adapter = inst
-                .request_adapter(&wgpu::RequestAdapterOptions {
-                    compatible_surface: Some(&surface),
-                    ..Default::default()
-                })
-                .await
-                .map_err(device_err)?;
-            let (device, queue) = request_device(&adapter).await?;
-            Self::finish(canvas, inst, adapter, device, queue, surface)
+            let shared = GpuShared::get_or_init(pref).await?;
+            Self::with_shared(canvas, shared)
         }
 
-        fn finish(
+        /// Creates the renderer for `canvas` on an existing [`GpuShared`].
+        pub fn with_shared(
             canvas: HtmlCanvasElement,
-            instance: wgpu::Instance,
-            adapter: wgpu::Adapter,
-            device: wgpu::Device,
-            queue: wgpu::Queue,
-            surface: wgpu::Surface<'static>,
+            shared: Rc<GpuShared>,
         ) -> Result<Self, RenderError> {
-            let caps = surface.get_capabilities(&adapter);
-            // A non-sRGB format keeps colours unconverted, like Canvas2D.
-            let format = caps
-                .formats
-                .iter()
-                .copied()
-                .find(|f| {
-                    matches!(
-                        f,
-                        wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm
+            let (target, format, sample_count, can_capture) = match shared.gl() {
+                Some(gl) => {
+                    let ctx = context_as::<ImageBitmapRenderingContext>(
+                        canvas.get_context("bitmaprenderer"),
+                        "bitmaprenderer",
+                    )?;
+                    (Target::Bitmap(ctx), gl.format, gl.sample_count, false)
+                }
+                None => {
+                    let surface = shared.create_surface(&canvas)?;
+                    let caps = surface.get_capabilities(shared.adapter());
+                    let format = pick_format(&caps)
+                        .ok_or_else(|| device_err("the surface offers no texture format"))?;
+                    let config = surface_config(&surface, shared.adapter(), &caps, format)?;
+                    let target = Target::Surface {
+                        surface,
+                        config,
+                        configured: None,
+                    };
+                    // wgpu reports only RENDER_ATTACHMENT for a WebGPU canvas, which accepts
+                    // COPY_SRC too.
+                    (
+                        target,
+                        format,
+                        sample_count_for(shared.adapter(), format),
+                        true,
                     )
-                })
-                .or_else(|| caps.formats.first().copied())
-                .ok_or_else(|| device_err("the surface offers no texture format"))?;
-            let linearize = format.remove_srgb_suffix() != format;
-            let mut config = surface
-                .get_default_config(&adapter, 1, 1)
-                .ok_or_else(|| device_err("the surface is not supported by the adapter"))?;
-            config.format = format;
-            config.usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
-            config.view_formats = Vec::new();
-            if caps
-                .alpha_modes
-                .contains(&wgpu::CompositeAlphaMode::PreMultiplied)
-            {
-                config.alpha_mode = wgpu::CompositeAlphaMode::PreMultiplied;
-            }
-            let sample_count = if adapter
-                .get_texture_format_features(format)
-                .flags
-                .sample_count_supported(MSAA)
-            {
-                MSAA
-            } else {
-                1
+                }
             };
-
-            // A device error after construction (validation, out of memory) is logged, not a panic.
-            device.on_uncaptured_error(std::sync::Arc::new(|e: wgpu::Error| {
-                web_sys::console::error_1(&JsValue::from_str(&format!(
-                    "wasmchart: gpu error: {e}"
-                )));
-            }));
-            device.set_device_lost_callback(|reason, message| {
-                web_sys::console::error_1(&JsValue::from_str(&format!(
-                    "wasmchart: gpu device lost ({reason:?}): {message}"
-                )));
-            });
-            let limits = device.limits();
-            let pipelines = Pipelines::new(&device, format, sample_count);
-            let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("wasmchart globals"),
-                contents: &[0u8; UNIFORM_SIZE as usize],
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            });
-            let globals = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("wasmchart globals"),
-                layout: &pipelines.globals_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: uniform.as_entire_binding(),
-                }],
-            });
-            let backend = adapter_backend(&adapter);
+            let linearize = format.remove_srgb_suffix() != format;
+            let pipelines = shared.pipelines(format, sample_count);
+            let uniform = shared
+                .device()
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("wasmchart globals"),
+                    contents: &[0u8; UNIFORM_SIZE as usize],
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                });
+            let globals = shared
+                .device()
+                .create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("wasmchart globals"),
+                    layout: &pipelines.globals_layout,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: uniform.as_entire_binding(),
+                    }],
+                });
             Ok(GpuRenderer {
                 canvas,
-                backend,
-                _instance: instance,
-                _adapter: adapter,
-                device,
-                queue,
-                surface,
-                config,
+                shared,
+                target,
+                format,
                 linearize,
                 sample_count,
-                max_buffer_size: limits.max_buffer_size,
-                max_texture_dimension: limits.max_texture_dimension_2d,
                 pipelines,
                 uniform,
                 globals,
                 buffers: [Vec::new(), Vec::new(), Vec::new()],
-                configured: None,
-                msaa: None,
                 stats: FrameStats::default(),
                 reported: false,
-                // wgpu reports only RENDER_ATTACHMENT for a WebGPU canvas, which accepts COPY_SRC too.
-                can_capture: backend == Backend::WebGpu
-                    || caps.usages.contains(wgpu::TextureUsages::COPY_SRC),
+                can_capture,
                 capture: None,
             })
         }
@@ -427,9 +332,9 @@ mod renderer {
             &self.canvas
         }
 
-        /// The backend in use.
+        /// The backend in use (the page's).
         pub fn backend(&self) -> Backend {
-            self.backend
+            self.shared.backend()
         }
 
         /// Samples per pixel of the colour target (4, or 1 when the format has no 4x support).
@@ -439,27 +344,33 @@ mod renderer {
 
         /// Makes later frames also be copied into a staging buffer that [`GpuRenderer::capture`]
         /// hands out. For tests of runners where the canvas cannot be read back from the page.
-        /// Returns false (and does nothing) when the surface cannot be copied from.
+        /// Returns false (and does nothing) on WebGL2, whose canvases are read from the page,
+        /// and when the surface cannot be copied from.
         pub fn set_capture(&mut self, on: bool) -> bool {
             if on && !self.can_capture {
                 return false;
             }
-            let usage = wgpu::TextureUsages::RENDER_ATTACHMENT
-                | if on {
-                    wgpu::TextureUsages::COPY_SRC
-                } else {
-                    wgpu::TextureUsages::empty()
-                };
-            if self.config.usage != usage {
-                self.config.usage = usage;
-                self.configured = None;
+            if let Target::Surface {
+                config, configured, ..
+            } = &mut self.target
+            {
+                let usage = wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | if on {
+                        wgpu::TextureUsages::COPY_SRC
+                    } else {
+                        wgpu::TextureUsages::empty()
+                    };
+                if config.usage != usage {
+                    config.usage = usage;
+                    *configured = None;
+                }
             }
             if !on {
                 self.capture = None;
             } else if self.capture.is_none() {
                 // Created with the first captured frame.
                 self.capture = Some(CaptureBuffer {
-                    buffer: self.device.create_buffer(&wgpu::BufferDescriptor {
+                    buffer: self.shared.device().create_buffer(&wgpu::BufferDescriptor {
                         label: Some("wasmchart capture"),
                         size: 4,
                         usage: wgpu::BufferUsages::COPY_DST,
@@ -483,7 +394,7 @@ mod renderer {
                 height: c.height,
                 padded_row: c.padded_row,
                 bgra: matches!(
-                    self.config.format,
+                    self.format,
                     wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
                 ),
             })
@@ -504,43 +415,58 @@ mod renderer {
             }
         }
 
-        /// Sizes the canvas and surface and the MSAA target for `w` x `h` device px, only when
-        /// that changed.
+        /// Sizes the canvas and the surface for `w` x `h` device px, only when that changed.
         fn configure(&mut self, w: u32, h: u32) {
-            if self.configured == Some((w, h)) {
-                return;
+            match &mut self.target {
+                Target::Surface {
+                    surface,
+                    config,
+                    configured,
+                } => {
+                    if *configured == Some((w, h)) {
+                        return;
+                    }
+                    config.width = w;
+                    config.height = h;
+                    // Configuring also sets the canvas's width and height.
+                    surface.configure(self.shared.device(), config);
+                    *configured = Some((w, h));
+                }
+                Target::Bitmap(_) => {
+                    if let Some(gl) = self.shared.gl() {
+                        gl.configure(self.shared.device(), w, h);
+                    }
+                    // Only on a change: resizing a canvas clears it.
+                    if self.canvas.width() != w {
+                        self.canvas.set_width(w);
+                    }
+                    if self.canvas.height() != h {
+                        self.canvas.set_height(h);
+                    }
+                }
             }
-            self.config.width = w;
-            self.config.height = h;
-            // Configuring also sets the canvas's width and height on both backends.
-            self.surface.configure(&self.device, &self.config);
-            self.msaa = (self.sample_count > 1).then(|| {
-                self.device
-                    .create_texture(&wgpu::TextureDescriptor {
-                        label: Some("wasmchart msaa"),
-                        size: wgpu::Extent3d {
-                            width: w,
-                            height: h,
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: self.sample_count,
-                        dimension: wgpu::TextureDimension::D2,
-                        format: self.config.format,
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                        view_formats: &[],
-                        texture_binding_view_dimension: None,
-                    })
-                    .create_view(&wgpu::TextureViewDescriptor::default())
-            });
-            self.configured = Some((w, h));
+        }
+
+        /// Forces the next frame to reconfigure the surface.
+        fn invalidate(&mut self) {
+            match &mut self.target {
+                Target::Surface { configured, .. } => *configured = None,
+                Target::Bitmap(_) => {
+                    if let Some(gl) = self.shared.gl() {
+                        gl.invalidate();
+                    }
+                }
+            }
         }
     }
 
     impl Renderer for GpuRenderer {
         /// Draws `scene` at `size` (CSS px) and `dpr`; `scene.size` is ignored. A zero, negative
-        /// or NaN size or `dpr` configures and draws nothing. A frame that cannot be acquired is
-        /// skipped with one `console.error`.
+        /// or NaN size or `dpr` configures and draws nothing (the shared WebGL2 surface is not
+        /// resized either). A frame that cannot be acquired is skipped with one `console.error`.
+        ///
+        /// On WebGL2 resize, render, submit and both bitmap transfers happen in this one
+        /// synchronous call, so another chart can never draw in between.
         fn render(&mut self, scene: &Scene, size: Size, dpr: f32) {
             self.stats = FrameStats::default();
             let valid = size.w.is_finite()
@@ -557,41 +483,44 @@ mod renderer {
             if w < 1.0 || h < 1.0 {
                 return;
             }
-            let limit = f64::from(self.max_texture_dimension);
+            let shared = Rc::clone(&self.shared);
+            let limit = f64::from(shared.max_texture_dimension());
             if w > limit || h > limit {
                 self.report("the canvas is larger than the device's maximum texture size");
                 return;
             }
             let (w, h) = (w as u32, h as u32);
             self.configure(w, h);
+            let (device, queue) = (shared.device(), shared.queue());
 
-            let frame = match self.surface.get_current_texture() {
+            let acquired = match (&self.target, shared.gl()) {
+                (Target::Surface { surface, .. }, _) => surface.get_current_texture(),
+                (Target::Bitmap(_), Some(gl)) => gl.surface.get_current_texture(),
+                (Target::Bitmap(_), None) => unreachable!("a bitmap target needs the GL surface"),
+            };
+            let frame = match acquired {
                 wgpu::CurrentSurfaceTexture::Success(t) => t,
                 wgpu::CurrentSurfaceTexture::Suboptimal(t) => {
                     // Draw this one, then reconfigure before the next.
-                    self.configured = None;
+                    self.invalidate();
                     t
                 }
                 other => {
-                    self.configured = None;
+                    self.invalidate();
                     self.report(&format!("could not acquire a surface texture ({other:?})"));
                     return;
                 }
             };
 
-            let batches = batch::build(scene, dpr, self.max_buffer_size);
+            let max_buffer_size = shared.max_buffer_size();
+            let batches = batch::build(scene, dpr, max_buffer_size);
             for kind in Kind::ALL {
                 let k = kind.index();
                 for (i, chunk) in batches.chunks[k].iter().enumerate() {
                     if self.buffers[k].len() <= i {
                         self.buffers[k].push(GrowBuffer::new());
                     }
-                    self.buffers[k][i].upload(
-                        &self.device,
-                        &self.queue,
-                        chunk,
-                        self.max_buffer_size,
-                    );
+                    self.buffers[k][i].upload(device, queue, chunk, max_buffer_size);
                 }
             }
             // Backing size over dpr, so css * dpr / backing is exact in device px.
@@ -605,18 +534,18 @@ mod renderer {
             for (i, v) in uniforms.iter().enumerate() {
                 bytes[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
             }
-            self.queue.write_buffer(&self.uniform, 0, &bytes);
+            queue.write_buffer(&self.uniform, 0, &bytes);
 
             if let Some(c) = &mut self.capture {
                 let padded_row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
                 if c.target.is_none() || (c.width, c.height, c.padded_row) != (w, h, padded_row) {
-                    c.buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+                    c.buffer = device.create_buffer(&wgpu::BufferDescriptor {
                         label: Some("wasmchart capture"),
                         size: u64::from(padded_row) * u64::from(h),
                         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                         mapped_at_creation: false,
                     });
-                    c.target = Some(self.device.create_texture(&wgpu::TextureDescriptor {
+                    c.target = Some(device.create_texture(&wgpu::TextureDescriptor {
                         label: Some("wasmchart capture target"),
                         size: wgpu::Extent3d {
                             width: w,
@@ -626,7 +555,7 @@ mod renderer {
                         mip_level_count: 1,
                         sample_count: 1,
                         dimension: wgpu::TextureDimension::D2,
-                        format: self.config.format,
+                        format: self.format,
                         usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                             | wgpu::TextureUsages::COPY_SRC,
                         view_formats: &[],
@@ -641,7 +570,9 @@ mod renderer {
                     .texture
                     .create_view(&wgpu::TextureViewDescriptor::default()),
             };
-            let (view, resolve, store) = match &self.msaa {
+            let msaa = (self.sample_count > 1)
+                .then(|| shared.msaa_view(w, h, self.format, self.sample_count));
+            let (view, resolve, store) = match &msaa {
                 Some(msaa) => (msaa, Some(&surface_view), wgpu::StoreOp::Discard),
                 None => (&surface_view, None, wgpu::StoreOp::Store),
             };
@@ -649,10 +580,9 @@ mod renderer {
             let scope = self
                 .capture
                 .is_some()
-                .then(|| self.device.push_error_scope(wgpu::ErrorFilter::Validation));
-            let mut encoder = self
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+                .then(|| device.push_error_scope(wgpu::ErrorFilter::Validation));
+            let mut encoder =
+                device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
             {
                 let attachments = [Some(wgpu::RenderPassColorAttachment {
                     view,
@@ -705,8 +635,15 @@ mod renderer {
                     },
                 );
             }
-            self.queue.submit([encoder.finish()]);
-            self.queue.present(frame);
+            queue.submit([encoder.finish()]);
+            queue.present(frame);
+            if let (Target::Bitmap(ctx), Some(gl)) = (&self.target, shared.gl()) {
+                // Hands the frame over before any other chart can resize the shared surface.
+                match gl.canvas.transfer_to_image_bitmap() {
+                    Ok(bitmap) => ctx.transfer_from_image_bitmap(&bitmap),
+                    Err(_) => self.report("transferToImageBitmap failed"),
+                }
+            }
             if let Some(scope) = scope {
                 let error = scope.pop();
                 wasm_bindgen_futures::spawn_local(async move {

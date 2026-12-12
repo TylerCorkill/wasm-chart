@@ -15,6 +15,7 @@
     "test": "vitest run --passWithNoTests",
     "check:dist": "node scripts/check-dist.mjs",
     "check:ssr": "node scripts/ssr-import-check.mjs",
+    "perf:webgl2-transfer": "node scripts/perf/webgl2-transfer.mjs",
     "spike:wgpu": "pnpm --filter wasmchart-spike-wgpu exec node check.mjs",
     "bench:ts-vs-wasm": "node bench/ts-vs-wasm/scripts/build.mjs && pnpm --filter wasmchart-bench-ts-vs-wasm exec vite build && pnpm --filter wasmchart-bench-ts-vs-wasm exec vite preview --port 4180 --strictPort",
     "test:browser": "playwright test",
