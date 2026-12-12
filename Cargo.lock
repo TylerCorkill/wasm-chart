@@ -1097,6 +1097,8 @@ dependencies = [
 name = "wasmchart-render"
 version = "0.0.0"
 dependencies = [
+ "js-sys",
+ "wasm-bindgen",
  "wasmchart-core",
  "web-sys",
  "wgpu",

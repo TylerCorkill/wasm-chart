@@ -1,0 +1,841 @@
+[
+ {
+  "domain": [
+   "k0"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 500,
+  "step": 500,
+  "positions": [
+   0
+  ],
+  "ticks": [
+   {
+    "value": 250,
+    "label": "k0"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 166.66666666666666,
+  "step": 166.66666666666666,
+  "positions": [
+   0,
+   166.66666666666666,
+   333.3333333333333
+  ],
+  "ticks": [
+   {
+    "value": 83.33333333333333,
+    "label": "k0"
+   },
+   {
+    "value": 250,
+    "label": "k1"
+   },
+   {
+    "value": 416.66666666666663,
+    "label": "k2"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2",
+   "k3",
+   "k4",
+   "k5",
+   "k6",
+   "k7",
+   "k8",
+   "k9"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 50,
+  "step": 50,
+  "positions": [
+   0,
+   50,
+   100,
+   150,
+   200,
+   250,
+   300,
+   350,
+   400,
+   450
+  ],
+  "ticks": [
+   {
+    "value": 25,
+    "label": "k0"
+   },
+   {
+    "value": 75,
+    "label": "k1"
+   },
+   {
+    "value": 125,
+    "label": "k2"
+   },
+   {
+    "value": 175,
+    "label": "k3"
+   },
+   {
+    "value": 225,
+    "label": "k4"
+   },
+   {
+    "value": 275,
+    "label": "k5"
+   },
+   {
+    "value": 325,
+    "label": "k6"
+   },
+   {
+    "value": 375,
+    "label": "k7"
+   },
+   {
+    "value": 425,
+    "label": "k8"
+   },
+   {
+    "value": 475,
+    "label": "k9"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0.1,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 155.17241379310346,
+  "step": 172.41379310344828,
+  "positions": [
+   0,
+   172.41379310344828,
+   344.82758620689657
+  ],
+  "ticks": [
+   {
+    "value": 77.58620689655173,
+    "label": "k0"
+   },
+   {
+    "value": 250,
+    "label": "k1"
+   },
+   {
+    "value": 422.4137931034483,
+    "label": "k2"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0.5,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 100,
+  "step": 200,
+  "positions": [
+   0,
+   200,
+   400
+  ],
+  "ticks": [
+   {
+    "value": 50,
+    "label": "k0"
+   },
+   {
+    "value": 250,
+    "label": "k1"
+   },
+   {
+    "value": 450,
+    "label": "k2"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 1,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 0,
+  "step": 250,
+  "positions": [
+   0,
+   250,
+   500
+  ],
+  "ticks": [
+   {
+    "value": 0,
+    "label": "k0"
+   },
+   {
+    "value": 250,
+    "label": "k1"
+   },
+   {
+    "value": 500,
+    "label": "k2"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 0.5,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 125,
+  "step": 125,
+  "positions": [
+   62.5,
+   187.5,
+   312.5
+  ],
+  "ticks": [
+   {
+    "value": 125,
+    "label": "k0"
+   },
+   {
+    "value": 250,
+    "label": "k1"
+   },
+   {
+    "value": 375,
+    "label": "k2"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 2,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 71.42857142857143,
+  "step": 71.42857142857143,
+  "positions": [
+   142.85714285714286,
+   214.28571428571428,
+   285.7142857142857
+  ],
+  "ticks": [
+   {
+    "value": 178.57142857142858,
+    "label": "k0"
+   },
+   {
+    "value": 250,
+    "label": "k1"
+   },
+   {
+    "value": 321.42857142857144,
+    "label": "k2"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 0.5,
+  "align": 0,
+  "round": false,
+  "bandwidth": 125,
+  "step": 125,
+  "positions": [
+   0,
+   125,
+   250
+  ],
+  "ticks": [
+   {
+    "value": 62.5,
+    "label": "k0"
+   },
+   {
+    "value": 187.5,
+    "label": "k1"
+   },
+   {
+    "value": 312.5,
+    "label": "k2"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 0.5,
+  "align": 1,
+  "round": false,
+  "bandwidth": 125,
+  "step": 125,
+  "positions": [
+   125,
+   250,
+   375
+  ],
+  "ticks": [
+   {
+    "value": 187.5,
+    "label": "k0"
+   },
+   {
+    "value": 312.5,
+    "label": "k1"
+   },
+   {
+    "value": 437.5,
+    "label": "k2"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2",
+   "k3",
+   "k4"
+  ],
+  "range": [
+   0,
+   503.7
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": true,
+  "bandwidth": 100,
+  "step": 100,
+  "positions": [
+   2,
+   102,
+   202,
+   302,
+   402
+  ],
+  "ticks": [
+   {
+    "value": 52,
+    "label": "k0"
+   },
+   {
+    "value": 152,
+    "label": "k1"
+   },
+   {
+    "value": 252,
+    "label": "k2"
+   },
+   {
+    "value": 352,
+    "label": "k3"
+   },
+   {
+    "value": 452,
+    "label": "k4"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2",
+   "k3",
+   "k4"
+  ],
+  "range": [
+   0,
+   503.7
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 100.74,
+  "step": 100.74,
+  "positions": [
+   0,
+   100.74,
+   201.48,
+   302.21999999999997,
+   402.96
+  ],
+  "ticks": [
+   {
+    "value": 50.37,
+    "label": "k0"
+   },
+   {
+    "value": 151.10999999999999,
+    "label": "k1"
+   },
+   {
+    "value": 251.85,
+    "label": "k2"
+   },
+   {
+    "value": 352.59,
+    "label": "k3"
+   },
+   {
+    "value": 453.33,
+    "label": "k4"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2",
+   "k3",
+   "k4",
+   "k5",
+   "k6"
+  ],
+  "range": [
+   0,
+   503.7
+  ],
+  "paddingInner": 0.2,
+  "paddingOuter": 0.5,
+  "align": 0.5,
+  "round": true,
+  "bandwidth": 51,
+  "step": 64,
+  "positions": [
+   34,
+   98,
+   162,
+   226,
+   290,
+   354,
+   418
+  ],
+  "ticks": [
+   {
+    "value": 59.5,
+    "label": "k0"
+   },
+   {
+    "value": 123.5,
+    "label": "k1"
+   },
+   {
+    "value": 187.5,
+    "label": "k2"
+   },
+   {
+    "value": 251.5,
+    "label": "k3"
+   },
+   {
+    "value": 315.5,
+    "label": "k4"
+   },
+   {
+    "value": 379.5,
+    "label": "k5"
+   },
+   {
+    "value": 443.5,
+    "label": "k6"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2",
+   "k3",
+   "k4",
+   "k5",
+   "k6"
+  ],
+  "range": [
+   0,
+   503.7
+  ],
+  "paddingInner": 0.3,
+  "paddingOuter": 0,
+  "align": 0.2,
+  "round": true,
+  "bandwidth": 53,
+  "step": 75,
+  "positions": [
+   0,
+   75,
+   150,
+   225,
+   300,
+   375,
+   450
+  ],
+  "ticks": [
+   {
+    "value": 26.5,
+    "label": "k0"
+   },
+   {
+    "value": 101.5,
+    "label": "k1"
+   },
+   {
+    "value": 176.5,
+    "label": "k2"
+   },
+   {
+    "value": 251.5,
+    "label": "k3"
+   },
+   {
+    "value": 326.5,
+    "label": "k4"
+   },
+   {
+    "value": 401.5,
+    "label": "k5"
+   },
+   {
+    "value": 476.5,
+    "label": "k6"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2",
+   "k3"
+  ],
+  "range": [
+   500,
+   0
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 125,
+  "step": 125,
+  "positions": [
+   375,
+   250,
+   125,
+   0
+  ],
+  "ticks": [
+   {
+    "value": 437.5,
+    "label": "k0"
+   },
+   {
+    "value": 312.5,
+    "label": "k1"
+   },
+   {
+    "value": 187.5,
+    "label": "k2"
+   },
+   {
+    "value": 62.5,
+    "label": "k3"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2",
+   "k3"
+  ],
+  "range": [
+   500,
+   0
+  ],
+  "paddingInner": 0.2,
+  "paddingOuter": 1,
+  "align": 0,
+  "round": false,
+  "bandwidth": 68.96551724137932,
+  "step": 86.20689655172414,
+  "positions": [
+   258.62068965517244,
+   172.41379310344828,
+   86.20689655172414,
+   0
+  ],
+  "ticks": [
+   {
+    "value": 293.1034482758621,
+    "label": "k0"
+   },
+   {
+    "value": 206.89655172413794,
+    "label": "k1"
+   },
+   {
+    "value": 120.68965517241381,
+    "label": "k2"
+   },
+   {
+    "value": 34.48275862068966,
+    "label": "k3"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2",
+   "k3"
+  ],
+  "range": [
+   503.7,
+   0
+  ],
+  "paddingInner": 0.1,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": true,
+  "bandwidth": 116,
+  "step": 129,
+  "positions": [
+   387,
+   258,
+   129,
+   0
+  ],
+  "ticks": [
+   {
+    "value": 445,
+    "label": "k0"
+   },
+   {
+    "value": 316,
+    "label": "k1"
+   },
+   {
+    "value": 187,
+    "label": "k2"
+   },
+   {
+    "value": 58,
+    "label": "k3"
+   }
+  ]
+ },
+ {
+  "domain": [],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 500,
+  "step": 500,
+  "positions": [],
+  "ticks": []
+ },
+ {
+  "domain": [
+   "a",
+   "b",
+   "a",
+   "c",
+   "b"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0.25,
+  "paddingOuter": 0,
+  "align": 0.5,
+  "round": false,
+  "bandwidth": 136.36363636363637,
+  "step": 181.8181818181818,
+  "positions": [
+   0,
+   181.8181818181818,
+   363.6363636363636
+  ],
+  "ticks": [
+   {
+    "value": 68.18181818181819,
+    "label": "a"
+   },
+   {
+    "value": 250,
+    "label": "b"
+   },
+   {
+    "value": 431.8181818181818,
+    "label": "c"
+   }
+  ]
+ },
+ {
+  "domain": [
+   "k0",
+   "k1",
+   "k2",
+   "k3",
+   "k4",
+   "k5"
+  ],
+  "range": [
+   0,
+   500
+  ],
+  "paddingInner": 0.2,
+  "paddingOuter": 0.3,
+  "align": 0.8,
+  "round": false,
+  "bandwidth": 62.5,
+  "step": 78.125,
+  "positions": [
+   37.5,
+   115.625,
+   193.75,
+   271.875,
+   350,
+   428.125
+  ],
+  "ticks": [
+   {
+    "value": 68.75,
+    "label": "k0"
+   },
+   {
+    "value": 146.875,
+    "label": "k1"
+   },
+   {
+    "value": 225,
+    "label": "k2"
+   },
+   {
+    "value": 303.125,
+    "label": "k3"
+   },
+   {
+    "value": 381.25,
+    "label": "k4"
+   },
+   {
+    "value": 459.375,
+    "label": "k5"
+   }
+  ]
+ }
+]

@@ -121,11 +121,18 @@ specInput.addEventListener('input', () => {
   }, 300);
 });
 
-for (const radio of radios) {
-  radio.checked = radio.value === renderer;
-  radio.addEventListener('change', () => {
-    if (radio.checked) selectRenderer(radio.value as Renderer);
-  });
+const fixtureName = params.get('fixture');
+if (fixtureName !== null) {
+  // Fixture mode (WART-22): the fixture canvas replaces the chart; no init, no createChart,
+  // no URL rewrite. Edit the URL to change the renderer.
+  void import('./fixture').then((m) => m.runFixture(container, fixtureName, askedRenderer));
+} else {
+  for (const radio of radios) {
+    radio.checked = radio.value === renderer;
+    radio.addEventListener('change', () => {
+      if (radio.checked) selectRenderer(radio.value as Renderer);
+    });
+  }
+  history.replaceState(null, '', writeUrl(renderer));
+  void render(lastValidSpec);
 }
-history.replaceState(null, '', writeUrl(renderer));
-void render(lastValidSpec);
