@@ -36,6 +36,8 @@ interface T {
   svg(): string;
   whenRendered(): Promise<void>;
   watch(chart: Chart): void;
+  /** `update(partial)` for a type change, retried when the CI runner's software WebGPU loses its device mid-call (the update changes nothing when it throws). */
+  retype(partial: object): Promise<void>;
 }
 interface Chart {
   on(event: string, fn: (e: never) => void): () => void;
@@ -94,6 +96,17 @@ async function setup(page: Page, pkg: Pkg): Promise<void> {
         t.chart = m.createChart(container, spec);
         t.watch(t.chart);
         return t.chart;
+      },
+      async retype(partial) {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            t.chart.update(partial);
+            return;
+          } catch (err) {
+            if (attempt >= 8 || !String((err as Error).message).includes('device was lost')) throw err;
+            await new Promise((r) => setTimeout(r, 300));
+          }
+        }
       },
       svg: () => hook().svg(),
       whenRendered: () => hook().whenRendered(),
@@ -259,7 +272,7 @@ for (const pkg of PACKAGES) {
       expect((await log(page))[0]).toMatchObject({ type: 'hover', series: 'a' });
       await clearLog(page);
       await page.evaluate(async () => {
-        window.t.chart.update({
+        await window.t.retype({
           type: 'histogram',
           data: { values: Float64Array.from({ length: 200 }, (_, i) => (i * 7) % 40) },
           bins: { thresholds: [0, 10, 20, 30, 40] },
@@ -470,7 +483,7 @@ for (const pkg of PACKAGES) {
 
       // The histogram.
       await page.evaluate(async () => {
-        window.t.chart.update({
+        await window.t.retype({
           type: 'histogram',
           data: { values: [5, 12, 15, 18, 25, 30] },
           bins: { thresholds: [0, 10, 20, 30] },
