@@ -25,3 +25,5 @@ mod tests {
         assert!(!VERSION.is_empty());
     }
 }
+
+pub fn badly_formatted( )->u8{1}
