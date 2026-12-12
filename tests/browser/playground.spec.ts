@@ -88,3 +88,13 @@ test('the curve select rewrites the spec and re-renders into a fresh child', asy
     expect(await current!.evaluate((el, prev) => el === prev, old)).toBe(false);
   }
 });
+
+// A forced WebGPU without an adapter rejects `init` (WART-39); the playground shows the error
+// and creates no chart. Only the WebGPU-less lane.
+test('forced webgpu without WebGPU shows the init error and creates no chart', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-webgl2', 'WebGPU exists in this project');
+  await page.goto(`${PLAYGROUND}?renderer=gpu&gpuBackend=webgpu`);
+  await expect(page.locator('#spec-error')).toContainText('WebGPU is not available');
+  await expect(page.locator('#status')).toHaveText('package: gpu · backend: pending');
+  await expect(page.locator('#chart canvas')).toHaveCount(0);
+});

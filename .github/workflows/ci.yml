@@ -58,6 +58,10 @@ jobs:
       - name: No chart dispatch in the wasm source, no test chart in the release wasm (WART-28)
         run: pnpm check:exports
       - run: pnpm check:dist
+      - name: API reports are up to date (WART-39)
+        run: pnpm api:check
+      - name: Both packages export the same API (WART-39)
+        run: pnpm --filter wasmchart-conformance test:parity
       - name: No test-only exports in the release wasm (X15)
         run: node scripts/check-no-fixtures.mjs
       - name: Build the test wasm (X15)
