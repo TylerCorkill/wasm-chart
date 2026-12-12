@@ -61,7 +61,16 @@ window.__manyReady = (async () => {
     count,
     canvases,
     async frame() {
-      for (const c of canvases) await renderOne(c);
+      for (const c of canvases) {
+        try {
+          await renderOne(c);
+        } catch (e) {
+          // The CI runner's software WebGPU destroys the device shortly after the first frame, and
+          // a renderer on a lost device rejects (and still records its timing for the skipped
+          // frame). Frames here only collect timings, so that rejection is not a failure.
+          if (!String((e as Error).message).includes('the gpu device was lost')) throw e;
+        }
+      }
     },
     timings: () => Array.from(glue.fixture_gpu_timings()),
     async pixel(i, x, y) {

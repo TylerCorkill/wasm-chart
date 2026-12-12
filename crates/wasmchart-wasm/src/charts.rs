@@ -18,3 +18,9 @@ pub fn line_build(h: &mut Handle, spec: JsValue) -> Result<(), JsValue> {
 pub fn dummy_build(h: &mut Handle, spec: JsValue) -> Result<(), JsValue> {
     h.build::<wasmchart_core::charts::dummy::Dummy>(spec)
 }
+
+/// Builds the histogram chart on `h` from `spec` (and the datasets already on the handle).
+#[wasm_bindgen]
+pub fn histogram_build(h: &mut Handle, spec: JsValue) -> Result<(), JsValue> {
+    h.build::<wasmchart_core::charts::histogram::Histogram>(spec)
+}

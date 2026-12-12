@@ -6,6 +6,7 @@
 
 #[cfg(any(test, feature = "fixtures"))]
 pub mod dummy;
+pub mod histogram;
 pub mod line;
 pub(crate) mod line_style;
 pub(crate) mod line_validate;
@@ -105,6 +106,8 @@ pub struct AxisOptions {
     pub title: Option<String>,
     /// Gridlines; `None` keeps the default (y only, P5).
     pub grid: Option<bool>,
+    /// Text appended to every tick label, e.g. `%`.
+    pub tick_suffix: Option<String>,
 }
 
 /// Options of both axes.
@@ -393,6 +396,8 @@ fn lay_out<K: ChartKind>(
         x_title: axes.x.title.as_deref(),
         y_title: axes.y.title.as_deref(),
         legend: (!legend_labels.is_empty()).then_some(legend_labels.as_slice()),
+        x_tick_suffix: axes.x.tick_suffix.as_deref(),
+        y_tick_suffix: axes.y.tick_suffix.as_deref(),
     };
     let layout = compute_layout(&input, &theme.layout_style(), measure, &mut |axis, len| {
         let (i, opts) = match axis {
@@ -435,8 +440,22 @@ fn lay_out<K: ChartKind>(
     )
     .map_err(|e| scale_error("y", e))?;
 
-    let x_ticks = axis_ticks(AxisId::X, &layout, x.as_ref(), &guide, measure);
-    let y_ticks = axis_ticks(AxisId::Y, &layout, y.as_ref(), &guide, measure);
+    let x_ticks = axis_ticks(
+        AxisId::X,
+        &layout,
+        x.as_ref(),
+        &guide,
+        measure,
+        axes.x.tick_suffix.as_deref(),
+    );
+    let y_ticks = axis_ticks(
+        AxisId::Y,
+        &layout,
+        y.as_ref(),
+        &guide,
+        measure,
+        axes.y.tick_suffix.as_deref(),
+    );
     let x_marks = axis_marks(
         AxisId::X,
         &layout,
