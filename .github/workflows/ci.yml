@@ -32,6 +32,8 @@ jobs:
       - run: cargo test --workspace
       - run: TZ=America/New_York cargo test -p wasmchart-core --test time_local
       - run: cargo test -p wasmchart-render --features testing
+      - name: Generated scene fixtures are up to date (A2)
+        run: cargo run -p wasmchart-core --example dump_scenes && git diff --exit-code tests/fixtures
       - run: cargo test -p wasmchart-render --features wgpu
       - run: scripts/check-core-deps.sh
 

@@ -1,7 +1,7 @@
 {
   "size": {
-    "w": 640,
-    "h": 400
+    "w": 640.0,
+    "h": 400.0
   },
   "background": {
     "r": 255,
@@ -13,12 +13,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 48,
-        "y": 360
+        "x": 60.68,
+        "y": 282.8
       },
       "b": {
-        "x": 624,
-        "y": 360
+        "x": 624.0,
+        "y": 282.8
       },
       "stroke": {
         "color": {
@@ -27,7 +27,7 @@
           "b": 235,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -37,12 +37,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 48,
-        "y": 274
+        "x": 60.68,
+        "y": 221.6
       },
       "b": {
-        "x": 624,
-        "y": 274
+        "x": 624.0,
+        "y": 221.6
       },
       "stroke": {
         "color": {
@@ -51,7 +51,7 @@
           "b": 235,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -61,12 +61,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 48,
-        "y": 188
+        "x": 60.68,
+        "y": 160.4
       },
       "b": {
-        "x": 624,
-        "y": 188
+        "x": 624.0,
+        "y": 160.4
       },
       "stroke": {
         "color": {
@@ -75,7 +75,7 @@
           "b": 235,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -85,12 +85,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 48,
-        "y": 102
+        "x": 60.68,
+        "y": 99.2
       },
       "b": {
-        "x": 624,
-        "y": 102
+        "x": 624.0,
+        "y": 99.2
       },
       "stroke": {
         "color": {
@@ -99,7 +99,7 @@
           "b": 235,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -109,12 +109,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 48,
-        "y": 16
+        "x": 60.68,
+        "y": 38.0
       },
       "b": {
-        "x": 624,
-        "y": 16
+        "x": 624.0,
+        "y": 38.0
       },
       "stroke": {
         "color": {
@@ -123,7 +123,7 @@
           "b": 235,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -133,12 +133,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 48,
-        "y": 360
+        "x": 60.68,
+        "y": 344.0
       },
       "b": {
-        "x": 624,
-        "y": 360
+        "x": 624.0,
+        "y": 344.0
       },
       "stroke": {
         "color": {
@@ -147,7 +147,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -157,12 +157,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 48,
-        "y": 16
+        "x": 60.68,
+        "y": 344.0
       },
       "b": {
-        "x": 48,
-        "y": 360
+        "x": 60.68,
+        "y": 348.0
       },
       "stroke": {
         "color": {
@@ -171,7 +171,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -181,12 +181,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 43,
-        "y": 360
+        "x": 173.34,
+        "y": 344.0
       },
       "b": {
-        "x": 48,
-        "y": 360
+        "x": 173.34,
+        "y": 348.0
       },
       "stroke": {
         "color": {
@@ -195,7 +195,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -205,12 +205,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 43,
-        "y": 274
+        "x": 286.01,
+        "y": 344.0
       },
       "b": {
-        "x": 48,
-        "y": 274
+        "x": 286.01,
+        "y": 348.0
       },
       "stroke": {
         "color": {
@@ -219,7 +219,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -229,12 +229,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 43,
-        "y": 188
+        "x": 398.67,
+        "y": 344.0
       },
       "b": {
-        "x": 48,
-        "y": 188
+        "x": 398.67,
+        "y": 348.0
       },
       "stroke": {
         "color": {
@@ -243,7 +243,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -253,12 +253,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 43,
-        "y": 102
+        "x": 511.34,
+        "y": 344.0
       },
       "b": {
-        "x": 48,
-        "y": 102
+        "x": 511.34,
+        "y": 348.0
       },
       "stroke": {
         "color": {
@@ -267,7 +267,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -277,12 +277,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 43,
-        "y": 16
+        "x": 624.0,
+        "y": 344.0
       },
       "b": {
-        "x": 48,
-        "y": 16
+        "x": 624.0,
+        "y": 348.0
       },
       "stroke": {
         "color": {
@@ -291,7 +291,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -301,12 +301,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 48,
-        "y": 360
+        "x": 60.68,
+        "y": 38.0
       },
       "b": {
-        "x": 48,
-        "y": 365
+        "x": 60.68,
+        "y": 344.0
       },
       "stroke": {
         "color": {
@@ -315,7 +315,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -325,12 +325,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 163.2,
-        "y": 360
+        "x": 60.68,
+        "y": 344.0
       },
       "b": {
-        "x": 163.2,
-        "y": 365
+        "x": 56.68,
+        "y": 344.0
       },
       "stroke": {
         "color": {
@@ -339,7 +339,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -349,12 +349,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 278.4,
-        "y": 360
+        "x": 60.68,
+        "y": 282.8
       },
       "b": {
-        "x": 278.4,
-        "y": 365
+        "x": 56.68,
+        "y": 282.8
       },
       "stroke": {
         "color": {
@@ -363,7 +363,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -373,12 +373,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 393.6,
-        "y": 360
+        "x": 60.68,
+        "y": 221.6
       },
       "b": {
-        "x": 393.6,
-        "y": 365
+        "x": 56.68,
+        "y": 221.6
       },
       "stroke": {
         "color": {
@@ -387,7 +387,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -397,12 +397,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 508.8,
-        "y": 360
+        "x": 60.68,
+        "y": 160.4
       },
       "b": {
-        "x": 508.8,
-        "y": 365
+        "x": 56.68,
+        "y": 160.4
       },
       "stroke": {
         "color": {
@@ -411,7 +411,7 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -421,12 +421,12 @@
     {
       "kind": "line",
       "a": {
-        "x": 624,
-        "y": 360
+        "x": 60.68,
+        "y": 99.2
       },
       "b": {
-        "x": 624,
-        "y": 365
+        "x": 56.68,
+        "y": 99.2
       },
       "stroke": {
         "color": {
@@ -435,7 +435,31 @@
           "b": 159,
           "a": 255
         },
-        "width": 1,
+        "width": 1.0,
+        "dash": null,
+        "join": "miter",
+        "cap": "butt",
+        "snap": true
+      }
+    },
+    {
+      "kind": "line",
+      "a": {
+        "x": 60.68,
+        "y": 38.0
+      },
+      "b": {
+        "x": 56.68,
+        "y": 38.0
+      },
+      "stroke": {
+        "color": {
+          "r": 140,
+          "g": 149,
+          "b": 159,
+          "a": 255
+        },
+        "width": 1.0,
         "dash": null,
         "join": "miter",
         "cap": "butt",
@@ -445,143 +469,13 @@
     {
       "kind": "text",
       "at": {
-        "x": 40,
-        "y": 360
+        "x": 60.68,
+        "y": 352.0
       },
       "text": "0",
       "font": {
         "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
-        "weight": 400,
-        "italic": false
-      },
-      "anchor": {
-        "h": "end",
-        "v": "middle"
-      },
-      "color": {
-        "r": 89,
-        "g": 99,
-        "b": 110,
-        "a": 255
-      },
-      "rotateDeg": 0,
-      "role": "tickLabel"
-    },
-    {
-      "kind": "text",
-      "at": {
-        "x": 40,
-        "y": 274
-      },
-      "text": "25",
-      "font": {
-        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
-        "weight": 400,
-        "italic": false
-      },
-      "anchor": {
-        "h": "end",
-        "v": "middle"
-      },
-      "color": {
-        "r": 89,
-        "g": 99,
-        "b": 110,
-        "a": 255
-      },
-      "rotateDeg": 0,
-      "role": "tickLabel"
-    },
-    {
-      "kind": "text",
-      "at": {
-        "x": 40,
-        "y": 188
-      },
-      "text": "50",
-      "font": {
-        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
-        "weight": 400,
-        "italic": false
-      },
-      "anchor": {
-        "h": "end",
-        "v": "middle"
-      },
-      "color": {
-        "r": 89,
-        "g": 99,
-        "b": 110,
-        "a": 255
-      },
-      "rotateDeg": 0,
-      "role": "tickLabel"
-    },
-    {
-      "kind": "text",
-      "at": {
-        "x": 40,
-        "y": 102
-      },
-      "text": "75",
-      "font": {
-        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
-        "weight": 400,
-        "italic": false
-      },
-      "anchor": {
-        "h": "end",
-        "v": "middle"
-      },
-      "color": {
-        "r": 89,
-        "g": 99,
-        "b": 110,
-        "a": 255
-      },
-      "rotateDeg": 0,
-      "role": "tickLabel"
-    },
-    {
-      "kind": "text",
-      "at": {
-        "x": 40,
-        "y": 16
-      },
-      "text": "100",
-      "font": {
-        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
-        "weight": 400,
-        "italic": false
-      },
-      "anchor": {
-        "h": "end",
-        "v": "middle"
-      },
-      "color": {
-        "r": 89,
-        "g": 99,
-        "b": 110,
-        "a": 255
-      },
-      "rotateDeg": 0,
-      "role": "tickLabel"
-    },
-    {
-      "kind": "text",
-      "at": {
-        "x": 48,
-        "y": 368
-      },
-      "text": "0",
-      "font": {
-        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
+        "size": 12.0,
         "weight": 400,
         "italic": false
       },
@@ -595,19 +489,19 @@
         "b": 110,
         "a": 255
       },
-      "rotateDeg": 0,
+      "rotateDeg": 0.0,
       "role": "tickLabel"
     },
     {
       "kind": "text",
       "at": {
-        "x": 163.2,
-        "y": 368
+        "x": 173.34,
+        "y": 352.0
       },
       "text": "20",
       "font": {
         "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
+        "size": 12.0,
         "weight": 400,
         "italic": false
       },
@@ -621,19 +515,19 @@
         "b": 110,
         "a": 255
       },
-      "rotateDeg": 0,
+      "rotateDeg": 0.0,
       "role": "tickLabel"
     },
     {
       "kind": "text",
       "at": {
-        "x": 278.4,
-        "y": 368
+        "x": 286.01,
+        "y": 352.0
       },
       "text": "40",
       "font": {
         "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
+        "size": 12.0,
         "weight": 400,
         "italic": false
       },
@@ -647,19 +541,19 @@
         "b": 110,
         "a": 255
       },
-      "rotateDeg": 0,
+      "rotateDeg": 0.0,
       "role": "tickLabel"
     },
     {
       "kind": "text",
       "at": {
-        "x": 393.6,
-        "y": 368
+        "x": 398.67,
+        "y": 352.0
       },
       "text": "60",
       "font": {
         "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
+        "size": 12.0,
         "weight": 400,
         "italic": false
       },
@@ -673,19 +567,19 @@
         "b": 110,
         "a": 255
       },
-      "rotateDeg": 0,
+      "rotateDeg": 0.0,
       "role": "tickLabel"
     },
     {
       "kind": "text",
       "at": {
-        "x": 508.8,
-        "y": 368
+        "x": 511.34,
+        "y": 352.0
       },
       "text": "80",
       "font": {
         "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
+        "size": 12.0,
         "weight": 400,
         "italic": false
       },
@@ -699,19 +593,19 @@
         "b": 110,
         "a": 255
       },
-      "rotateDeg": 0,
+      "rotateDeg": 0.0,
       "role": "tickLabel"
     },
     {
       "kind": "text",
       "at": {
-        "x": 624,
-        "y": 368
+        "x": 624.0,
+        "y": 352.0
       },
       "text": "100",
       "font": {
         "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
+        "size": 12.0,
         "weight": 400,
         "italic": false
       },
@@ -725,45 +619,19 @@
         "b": 110,
         "a": 255
       },
-      "rotateDeg": 0,
+      "rotateDeg": 0.0,
       "role": "tickLabel"
     },
     {
       "kind": "text",
       "at": {
-        "x": 336,
-        "y": 396
+        "x": 342.34,
+        "y": 378.0
       },
       "text": "x",
       "font": {
         "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
-        "weight": 500,
-        "italic": false
-      },
-      "anchor": {
-        "h": "middle",
-        "v": "bottom"
-      },
-      "color": {
-        "r": 31,
-        "g": 35,
-        "b": 40,
-        "a": 255
-      },
-      "rotateDeg": 0,
-      "role": "axisTitle"
-    },
-    {
-      "kind": "text",
-      "at": {
-        "x": 12,
-        "y": 188
-      },
-      "text": "y",
-      "font": {
-        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 12,
+        "size": 12.0,
         "weight": 500,
         "italic": false
       },
@@ -777,25 +645,207 @@
         "b": 40,
         "a": 255
       },
-      "rotateDeg": -90,
+      "rotateDeg": 0.0,
       "role": "axisTitle"
     },
     {
       "kind": "text",
       "at": {
-        "x": 48,
-        "y": 12
+        "x": 52.68,
+        "y": 344.0
+      },
+      "text": "0",
+      "font": {
+        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+        "size": 12.0,
+        "weight": 400,
+        "italic": false
+      },
+      "anchor": {
+        "h": "end",
+        "v": "middle"
+      },
+      "color": {
+        "r": 89,
+        "g": 99,
+        "b": 110,
+        "a": 255
+      },
+      "rotateDeg": 0.0,
+      "role": "tickLabel"
+    },
+    {
+      "kind": "text",
+      "at": {
+        "x": 52.68,
+        "y": 282.8
+      },
+      "text": "0.2",
+      "font": {
+        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+        "size": 12.0,
+        "weight": 400,
+        "italic": false
+      },
+      "anchor": {
+        "h": "end",
+        "v": "middle"
+      },
+      "color": {
+        "r": 89,
+        "g": 99,
+        "b": 110,
+        "a": 255
+      },
+      "rotateDeg": 0.0,
+      "role": "tickLabel"
+    },
+    {
+      "kind": "text",
+      "at": {
+        "x": 52.68,
+        "y": 221.6
+      },
+      "text": "0.4",
+      "font": {
+        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+        "size": 12.0,
+        "weight": 400,
+        "italic": false
+      },
+      "anchor": {
+        "h": "end",
+        "v": "middle"
+      },
+      "color": {
+        "r": 89,
+        "g": 99,
+        "b": 110,
+        "a": 255
+      },
+      "rotateDeg": 0.0,
+      "role": "tickLabel"
+    },
+    {
+      "kind": "text",
+      "at": {
+        "x": 52.68,
+        "y": 160.4
+      },
+      "text": "0.6",
+      "font": {
+        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+        "size": 12.0,
+        "weight": 400,
+        "italic": false
+      },
+      "anchor": {
+        "h": "end",
+        "v": "middle"
+      },
+      "color": {
+        "r": 89,
+        "g": 99,
+        "b": 110,
+        "a": 255
+      },
+      "rotateDeg": 0.0,
+      "role": "tickLabel"
+    },
+    {
+      "kind": "text",
+      "at": {
+        "x": 52.68,
+        "y": 99.2
+      },
+      "text": "0.8",
+      "font": {
+        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+        "size": 12.0,
+        "weight": 400,
+        "italic": false
+      },
+      "anchor": {
+        "h": "end",
+        "v": "middle"
+      },
+      "color": {
+        "r": 89,
+        "g": 99,
+        "b": 110,
+        "a": 255
+      },
+      "rotateDeg": 0.0,
+      "role": "tickLabel"
+    },
+    {
+      "kind": "text",
+      "at": {
+        "x": 52.68,
+        "y": 38.0
+      },
+      "text": "1",
+      "font": {
+        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+        "size": 12.0,
+        "weight": 400,
+        "italic": false
+      },
+      "anchor": {
+        "h": "end",
+        "v": "middle"
+      },
+      "color": {
+        "r": 89,
+        "g": 99,
+        "b": 110,
+        "a": 255
+      },
+      "rotateDeg": 0.0,
+      "role": "tickLabel"
+    },
+    {
+      "kind": "text",
+      "at": {
+        "x": 22.0,
+        "y": 191.0
+      },
+      "text": "y",
+      "font": {
+        "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+        "size": 12.0,
+        "weight": 500,
+        "italic": false
+      },
+      "anchor": {
+        "h": "middle",
+        "v": "middle"
+      },
+      "color": {
+        "r": 31,
+        "g": 35,
+        "b": 40,
+        "a": 255
+      },
+      "rotateDeg": -90.0,
+      "role": "axisTitle"
+    },
+    {
+      "kind": "text",
+      "at": {
+        "x": 60.68,
+        "y": 16.0
       },
       "text": "Empty chart",
       "font": {
         "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
-        "size": 14,
+        "size": 14.0,
         "weight": 600,
         "italic": false
       },
       "anchor": {
         "h": "start",
-        "v": "bottom"
+        "v": "top"
       },
       "color": {
         "r": 31,
@@ -803,7 +853,7 @@
         "b": 40,
         "a": 255
       },
-      "rotateDeg": 0,
+      "rotateDeg": 0.0,
       "role": "title"
     }
   ]
