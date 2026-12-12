@@ -4,7 +4,7 @@ import { createChartFactory } from '../src/create-chart';
 import type { Glue, Loader } from '../src/loader';
 
 type Fake = Glue & { tag: 'fake' };
-const fakeGlue: Fake = { tag: 'fake', default: async () => undefined };
+const fakeGlue: Fake = { tag: 'fake', default: async () => undefined, text_measure_invalidate: () => undefined };
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
