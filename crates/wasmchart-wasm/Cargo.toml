@@ -11,6 +11,8 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 default = []
+# Test-only exports (`fixture_*`), built into `<pkg>.test.wasm` and never into a release build (X15).
+fixtures = []
 canvas = ["wasmchart-render/canvas", "wasmchart-render/svg", "dep:web-sys"]
 gpu = ["wasmchart-render/wgpu", "wasmchart-render/svg", "dep:web-sys", "dep:wasm-bindgen-futures"]
 
@@ -18,6 +20,7 @@ gpu = ["wasmchart-render/wgpu", "wasmchart-render/svg", "dep:web-sys", "dep:wasm
 wasmchart-core = { path = "../wasmchart-core" }
 wasmchart-render = { path = "../wasmchart-render" }
 wasm-bindgen = "=0.2.130"
+js-sys = "=0.3.107"
 wasm-bindgen-futures = { version = "=0.4.80", optional = true }
 web-sys = { version = "=0.3.107", optional = true, features = [
   "HtmlCanvasElement",

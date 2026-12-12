@@ -1,9 +1,12 @@
 import * as glue from '../wasm/canvas.js';
 import {
   createChartFactory,
+  ChartSpecError,
   createLoader,
   VERSION,
   type Chart,
+  type ColumnInput,
+  type DataInput,
   type InitOptions,
   type MakeRenderer,
 } from '@wasmchart/api';
@@ -40,4 +43,4 @@ export const createChart: (el: HTMLElement, spec: object) => Chart = /* @__PURE_
   makeRenderer,
 });
 
-export { VERSION, type Chart, type InitOptions };
+export { ChartSpecError, VERSION, type Chart, type ColumnInput, type DataInput, type InitOptions };
