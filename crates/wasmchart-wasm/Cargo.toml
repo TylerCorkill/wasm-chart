@@ -13,6 +13,8 @@ crate-type = ["cdylib", "rlib"]
 default = []
 # Test-only exports (`fixture_*`), built into `<pkg>.test.wasm` and never into a release build (X15).
 fixtures = []
+# Emits the spec type declarations (tsify) for `pnpm gen:types`; never part of a release build.
+ts = ["wasmchart-core/ts"]
 canvas = ["wasmchart-render/canvas", "wasmchart-render/svg", "dep:web-sys"]
 gpu = ["wasmchart-render/wgpu", "wasmchart-render/svg", "dep:web-sys", "dep:wasm-bindgen-futures"]
 
@@ -20,6 +22,9 @@ gpu = ["wasmchart-render/wgpu", "wasmchart-render/svg", "dep:web-sys", "dep:wasm
 wasmchart-core = { path = "../wasmchart-core" }
 wasmchart-render = { path = "../wasmchart-render" }
 wasm-bindgen = "=0.2.130"
+serde = "=1.0.228"
+serde_json = { version = "=1.0.154", features = ["float_roundtrip", "preserve_order"] }
+serde-wasm-bindgen = "=0.6.5"
 js-sys = "=0.3.107"
 wasm-bindgen-futures = { version = "=0.4.80", optional = true }
 web-sys = { version = "=0.3.107", optional = true, features = [
