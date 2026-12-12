@@ -58,6 +58,20 @@ mod charts;
 ))]
 pub use charts::dummy_build;
 
+// Benchmark exports (WART-32); the wasm-bindgen tests call them from Rust.
+#[cfg(all(
+    feature = "fixtures",
+    any(feature = "canvas", all(feature = "gpu", target_arch = "wasm32"))
+))]
+mod bench;
+#[cfg(all(
+    feature = "fixtures",
+    any(feature = "canvas", all(feature = "gpu", target_arch = "wasm32"))
+))]
+pub use bench::{
+    fixture_bench_build_count, fixture_bench_line_first_draw, fixture_bench_line_redraw,
+};
+
 #[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(all(feature = "fixtures", feature = "canvas"))]

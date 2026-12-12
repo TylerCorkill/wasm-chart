@@ -15,7 +15,7 @@ default = []
 fixtures = ["wasmchart-core/fixtures"]
 # Emits the spec type declarations (tsify) for `pnpm gen:types`; never part of a release build.
 ts = ["wasmchart-core/ts"]
-canvas = ["wasmchart-render/canvas", "wasmchart-render/svg", "dep:web-sys"]
+canvas = ["wasmchart-render/canvas", "wasmchart-render/svg", "dep:web-sys", "dep:wasm-bindgen-futures"]
 gpu = ["wasmchart-render/wgpu", "wasmchart-render/svg", "dep:web-sys", "dep:wasm-bindgen-futures"]
 
 [dependencies]

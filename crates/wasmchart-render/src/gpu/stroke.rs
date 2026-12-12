@@ -61,11 +61,34 @@ pub const JOIN_BEVEL: u32 = 1;
 /// Join kind: the kite up to the miter point.
 pub const JOIN_MITER: u32 = 2;
 
-/// Sides of the polygon that stands for a disc.
+/// Most sides of the polygon that stands for a disc (and the vertices of a round join).
 pub const ROUND_SIDES: u32 = 24;
-/// Vertices drawn per join instance: a triangle list of [`ROUND_SIDES`] triangles (a miter or
-/// bevel uses the first two and degenerates the rest).
-pub const JOIN_VERTICES: u32 = ROUND_SIDES * 3;
+/// Fewest sides of a disc.
+const MIN_SIDES: u32 = 8;
+/// A `JoinInstance::kind` holds the join kind in its low byte and, for a round join, the sides
+/// of its polygon above that.
+pub const KIND_MASK: u32 = 0xff;
+/// Bit position of the sides in `JoinInstance::kind`.
+pub const SIDES_SHIFT: u32 = 8;
+/// Vertices of a bevel or miter join (a strip: outer corner, vertex, tip, outer corner).
+pub const CORNER_VERTICES: u32 = 4;
+
+/// Sides for the disc of a round join or cap of stroke width `width` (CSS px) at `dpr`: the
+/// fewest whose polygon stays within 0.05 device px of the circle, at most [`ROUND_SIDES`]. A
+/// wide disc (radius over 2 device px) keeps all of them.
+pub fn round_sides(width: f32, dpr: f32) -> u32 {
+    const TOLERANCE: f64 = 0.05;
+    let r = f64::from(width) * f64::from(dpr) / 2.0;
+    if !r.is_finite() || r > 2.0 {
+        return ROUND_SIDES;
+    }
+    if r <= TOLERANCE {
+        return MIN_SIDES;
+    }
+    // A polygon of n sides is `r * (1 - cos(pi / n))` inside the circle at its edge midpoints.
+    let n = (std::f64::consts::PI / (1.0 - TOLERANCE / r).acos()).ceil();
+    (n as u32).clamp(MIN_SIDES, ROUND_SIDES)
+}
 
 /// Interior angles with `|sin|` below this are collinear (or a reversal).
 const COLLINEAR: f64 = 1e-4;
@@ -524,6 +547,22 @@ mod tests {
         assert_eq!([f(0), f(1), f(2), f(3)], [2.0, 2.0, 8.0, 2.0]);
         assert_eq!([f(4), f(5), f(6), f(7)], [1.5, 14.0, 4.0, 0.0]);
         assert!(b[DASH_ENTRY_BYTES..].iter().all(|v| *v == 0));
+    }
+
+    #[test]
+    fn round_sides_keep_the_polygon_within_a_twentieth_of_a_pixel() {
+        for (width, dpr) in [(0.01, 1.0), (1.0, 1.0), (2.0, 1.0), (2.0, 2.0), (4.0, 1.0)] {
+            let n = round_sides(width, dpr);
+            let r = f64::from(width * dpr) / 2.0;
+            assert!((MIN_SIDES..=ROUND_SIDES).contains(&n));
+            assert!(r * (1.0 - (std::f64::consts::PI / f64::from(n)).cos()) <= 0.05 + 1e-9);
+        }
+        // The 2 px chart line is a 10-gon at DPR 1, a 15-gon at DPR 2.
+        assert_eq!((round_sides(2.0, 1.0), round_sides(2.0, 2.0)), (10, 15));
+        // Wide discs, and anything not a number, keep every side.
+        assert_eq!(round_sides(8.0, 1.0), ROUND_SIDES);
+        assert_eq!(round_sides(f32::NAN, 1.0), ROUND_SIDES);
+        assert_eq!(round_sides(f32::INFINITY, 1.0), ROUND_SIDES);
     }
 
     #[test]
