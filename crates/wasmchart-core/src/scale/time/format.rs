@@ -36,26 +36,43 @@ const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /// The label of the UTC instant `utc_ms` in `zone`.
 pub(crate) fn format_tick<Z: TimeZone>(zone: &Z, utc_ms: f64) -> String {
+    format_at(zone, utc_ms, tick_level(zone, utc_ms))
+}
+
+/// How fine a label `utc_ms` needs: 0 milliseconds, 1 seconds, 2 minutes, 3 hours, 4 days,
+/// 5 months, 6 years; the first boundary the instant is not on.
+pub(crate) fn tick_level<Z: TimeZone>(zone: &Z, utc_ms: f64) -> u8 {
+    let f = local_fields(zone, utc_ms);
+    if f.frac || f.milli != 0 {
+        0
+    } else if f.second != 0 {
+        1
+    } else if f.minute != 0 {
+        2
+    } else if f.hour != 0 {
+        3
+    } else if f.day != 1 {
+        4
+    } else if f.month != 1 {
+        5
+    } else {
+        6
+    }
+}
+
+/// The label of `utc_ms` in the format of `level` (see [`tick_level`]).
+pub(crate) fn format_at<Z: TimeZone>(zone: &Z, utc_ms: f64, level: u8) -> String {
     let f = local_fields(zone, utc_ms);
     let month_name = MONTHS[(f.month - 1) as usize];
-    if f.frac || f.milli != 0 {
-        format!(".{:03}", f.milli)
-    } else if f.second != 0 {
-        format!(":{:02}", f.second)
-    } else if f.minute != 0 {
-        format!("{:02}:{:02}", hour12(f.hour), f.minute)
-    } else if f.hour != 0 {
-        format!("{:02} {}", hour12(f.hour), meridiem(f.hour))
-    } else if f.day != 1 {
-        if f.weekday != 0 {
-            format!("{} {:02}", DAYS[f.weekday as usize], f.day)
-        } else {
-            format!("{} {:02}", &month_name[..3], f.day)
-        }
-    } else if f.month != 1 {
-        month_name.to_string()
-    } else {
-        year(f.year)
+    match level {
+        0 => format!(".{:03}", f.milli),
+        1 => format!(":{:02}", f.second),
+        2 => format!("{:02}:{:02}", hour12(f.hour), f.minute),
+        3 => format!("{:02} {}", hour12(f.hour), meridiem(f.hour)),
+        4 if f.weekday != 0 => format!("{} {:02}", DAYS[f.weekday as usize], f.day),
+        4 => format!("{} {:02}", &month_name[..3], f.day),
+        5 => month_name.to_string(),
+        _ => year(f.year),
     }
 }
 

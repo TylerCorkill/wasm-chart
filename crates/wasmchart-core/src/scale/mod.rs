@@ -56,6 +56,17 @@ pub trait ContinuousScale {
     /// About `count` ticks inside the domain (inclusive), always ascending.
     /// `count == 0` returns no ticks.
     fn ticks(&self, count: usize) -> Vec<Tick>;
+    /// `v` as a tooltip shows it: like a tick label of this scale at `count` ticks, with up to
+    /// two more decimals. Time scales use the finest format of their tick labels.
+    fn format_value(&self, v: f64, count: usize) -> String {
+        let values: Vec<f64> = self.ticks(count).iter().map(|t| t.value).collect();
+        let step = values
+            .windows(2)
+            .map(|w| w[1] - w[0])
+            .filter(|d| *d > 0.0)
+            .fold(None, |m: Option<f64>, d| Some(m.map_or(d, |m| m.min(d))));
+        format::format_value(v, step)
+    }
     /// A copy whose domain is extended to tick boundaries, keeping its orientation.
     fn nice(&self, count: usize) -> Self
     where

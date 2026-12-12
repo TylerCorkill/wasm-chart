@@ -13,3 +13,12 @@ for q in nearest inside; do
     console.log(process.argv[2].padEnd(8), (e.mean.point_estimate / 1000).toFixed(2), "us");
   ' "$f" "$q"
 done
+echo
+echo "Mean per BuiltChart::hit (640x400 chart, WART-38):"
+for q in line_10x10k histogram_1000_bins; do
+  f="target/criterion/hit_test_chart/$q/new/estimates.json"
+  node -e '
+    const e = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    console.log(process.argv[2].padEnd(22), (e.mean.point_estimate / 1000).toFixed(3), "us");
+  ' "$f" "$q"
+done

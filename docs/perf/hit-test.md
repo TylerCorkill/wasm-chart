@@ -12,3 +12,18 @@ and prints criterion's mean point estimate). Rows are added by hand.
 | ---------- | ----------- | ----------------------- | ------- |
 | 2026-12-11 | Apple M1 Max | `nearest` (max_dist 20) | 0.50 us |
 | 2026-12-11 | Apple M1 Max | `inside`                | 1.87 us |
+
+## Chart hit rules (WART-38)
+
+Mean time per `BuiltChart::hit` call on a built 640x400 chart (the cost of one hover hit-test
+inside wasm, before the result is turned into a JS object), 1,000 uniform pointer positions inside
+the plot rect, cycled; seed 42. Same bench file, group `hit_test_chart`; `scripts/perf/hit-test.sh`
+prints these too. No wall-clock assert in tests (X5).
+
+- `line_10x10k`: line chart, 10 series x 10,000 points (a binary search per series, one item per series).
+- `histogram_1000_bins`: histogram, 1,000 bins over 100,000 values.
+
+| date       | machine      | chart                 | mean     |
+| ---------- | ------------ | --------------------- | -------- |
+| 2026-12-12 | Apple M1 Max | `line_10x10k`         | 2.49 us  |
+| 2026-12-12 | Apple M1 Max | `histogram_1000_bins` | 0.048 us |
