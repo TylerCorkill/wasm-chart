@@ -10,6 +10,7 @@
     "test:parity": "pnpm -w exec vitest run --config packages/conformance/vitest.parity.config.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@types/pngjs": "6.0.5",
     "pixelmatch": "8.0.0",
     "pngjs": "7.0.0"
