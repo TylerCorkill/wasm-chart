@@ -89,6 +89,26 @@ describe('trimming a synthetic tree', () => {
     expect(snapshot(dir)).toBe(before);
   }, T);
 
+  // Turbopack's content hash alphabet is 0-9 a-z `_` `-` (checked in the next-swc binary, 16.5.0).
+  it('hashes containing `-` and `_` (also at the ends) are found, renamed and rewritten', () => {
+    const canvas = 'canvas.2dqau3g16-b_x.wasm';
+    const gpu = 'gpu.-0_a-z9-.wasm';
+    const { root, dir } = syntheticTree({ canvas, gpu });
+    const res = runCli(root, ['trim', '.next']);
+    expect(res.stderr).toBe('');
+    expect(res.status).toBe(0);
+    const lines = res.stdout.trim().split('\n');
+    expect(lines[0]).toMatch(/^wasmchart: trimmed canvas\.2dqau3g16-b_x\.wasm .*removed histogram_build; rewrote 1 file$/);
+    expect(lines[1]).toMatch(/^wasmchart: trimmed gpu\.-0_a-z9-\.wasm .*removed histogram_build; rewrote 1 file$/);
+    const wasm = listFiles(dir).filter((f) => f.endsWith('.wasm'));
+    expect(wasm.map((f) => f.split('/').pop())).toEqual([expect.stringMatching(/^canvas\.[0-9a-f]{8}\.wasm$/), expect.stringMatching(/^gpu\.[0-9a-f]{8}\.wasm$/)]);
+    const chunk = readFileSync(join(dir, 'static/chunks/app.js'), 'utf8');
+    expect(chunk).not.toContain(canvas);
+    expect(chunk).not.toContain(gpu);
+    for (const f of wasm) expect(chunk).toContain(f.split('/').pop()!);
+    expect(runCli(root, ['trim', '.next']).stdout).toBe('wasmchart: nothing to trim\nwasmchart: nothing to trim\n');
+  }, T);
+
   it('no charts detected: nothing changes and every chart is kept', () => {
     const { root, dir } = syntheticTree({ gpu: '', marker: false });
     const before = snapshot(dir);

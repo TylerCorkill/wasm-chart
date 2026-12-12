@@ -58,9 +58,9 @@ describe('wasmchart trim on a Turbopack build', () => {
     expect(first.stderr).toBe('');
     expect(first.status).toBe(0);
     const lines = first.stdout.trim().split('\n');
-    expect(lines[0]).toMatch(/^wasmchart: trimmed canvas\.[0-9a-z_]+\.wasm \d+ KB → \d+ KB \(gzip \d+ KB → \d+ KB\), removed histogram_build; rewrote 2 files$/);
+    expect(lines[0]).toMatch(/^wasmchart: trimmed canvas\.[0-9a-z_-]+\.wasm \d+ KB → \d+ KB \(gzip \d+ KB → \d+ KB\), removed histogram_build; rewrote 2 files$/);
     expect(lines.filter((l) => l.startsWith('  rewrote '))).toHaveLength(2);
-    expect(lines.at(-1)).toMatch(/^  canvas\.[0-9a-z_]+\.wasm \d+ B → canvas\.[0-9a-f]{8}\.wasm \d+ B$/);
+    expect(lines.at(-1)).toMatch(/^  canvas\.[0-9a-z_-]+\.wasm \d+ B → canvas\.[0-9a-f]{8}\.wasm \d+ B$/);
 
     const before = snapshot(join(root, '.next'));
     const second = runCli(root, ['trim', '.next']);
@@ -76,7 +76,7 @@ describe('wasmchart trim on a Turbopack build', () => {
     const res = runCli(root, ['trim', '.next', '--dry-run', '--verbose']);
     expect(res.status).toBe(0);
     const lines = res.stdout.trim().split('\n');
-    expect(lines[0]).toMatch(/^wasmchart: would trim canvas\.[0-9a-z_]+\.wasm → canvas\.[0-9a-f]{8}\.wasm$/);
+    expect(lines[0]).toMatch(/^wasmchart: would trim canvas\.[0-9a-z_-]+\.wasm → canvas\.[0-9a-f]{8}\.wasm$/);
     expect(lines[1]).toMatch(/removed histogram_build; would rewrite 2 files$/);
     expect(lines.filter((l) => l.startsWith('  would rewrite '))).toHaveLength(2);
     expect(lines.at(-1)).toMatch(/^  would write canvas\.[0-9a-f]{8}\.wasm \d+ B$/);
