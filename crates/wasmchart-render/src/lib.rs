@@ -10,3 +10,39 @@ pub use wgpu;
 /// Canvas2D drawing.
 #[cfg(feature = "canvas")]
 pub mod canvas2d;
+
+/// Canvas2D renderer (`CanvasRenderer`).
+#[cfg(feature = "canvas")]
+pub mod canvas;
+
+use wasmchart_core::scene::{Scene, Size};
+
+/// Draws a [`Scene`] onto a surface.
+pub trait Renderer {
+    /// Draws `scene` at `size` (CSS px) and device pixel ratio `dpr`. A non-positive or NaN
+    /// size or `dpr` draws nothing.
+    fn render(&mut self, scene: &Scene, size: Size, dpr: f32);
+}
+
+/// Why a renderer could not be created.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RenderError {
+    /// The canvas gave no 2D context.
+    NoContext,
+    /// WebGPU was requested but is not available.
+    WebGpuUnavailable,
+    /// The GPU device failed; the string says why.
+    Device(String),
+}
+
+impl std::fmt::Display for RenderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RenderError::NoContext => f.write_str("no 2d context"),
+            RenderError::WebGpuUnavailable => f.write_str("WebGPU unavailable"),
+            RenderError::Device(msg) => f.write_str(msg),
+        }
+    }
+}
+
+impl std::error::Error for RenderError {}
