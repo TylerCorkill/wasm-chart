@@ -230,7 +230,7 @@ test.describe('gpu: device and context loss', () => {
   test('setData while the loss is held shows the new data after recovery (WebGPU)', async ({ page }, testInfo) => {
     // The loss cannot be held in WebGL2 (the context is restored by the browser, not requested),
     // so there is nothing to test; the draw after recovery is covered by the first tests.
-    test.skip(testInfo.project.name !== 'chromium-webgpu', 'WebGL2 cannot hold a loss: WART-57 holds a WebGL2 loss');
+    test.skip(testInfo.project.name !== 'chromium-webgpu', 'WebGL2 cannot hold a loss yet: see WART-57');
     await setup(page);
     await page.evaluate(async () => {
       window.c = [window.t.line(window.t.cell()), window.t.line(window.t.cell(), 7)];
