@@ -6,7 +6,6 @@ use wasm_bindgen::JsCast;
 use wasmchart_core::scene::{
     Cap, Color, Join, MITER_LIMIT, Mark, Pt, Scene, Size, Stroke, flatten, snap_line,
 };
-use wasmchart_core::theme::Rgba;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
 use crate::canvas2d::css_rgba;
@@ -29,13 +28,7 @@ impl Colors {
         let i = match self.0.iter().position(|(k, _)| *k == c) {
             Some(i) => i,
             None => {
-                let rgba = Rgba {
-                    r: c.r,
-                    g: c.g,
-                    b: c.b,
-                    a: c.a,
-                };
-                self.0.push((c, css_rgba(rgba)));
+                self.0.push((c, css_rgba(c)));
                 self.0.len() - 1
             }
         };

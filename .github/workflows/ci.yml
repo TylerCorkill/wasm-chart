@@ -36,6 +36,7 @@ jobs:
         run: cargo run -p wasmchart-core --example dump_scenes && git diff --exit-code tests/fixtures
       - run: cargo test -p wasmchart-render --features wgpu
       - run: scripts/check-core-deps.sh
+      - run: scripts/check-no-style-literals.sh
 
   build:
     name: build

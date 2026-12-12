@@ -37,31 +37,10 @@ pub struct LayoutStyle {
 }
 
 impl LayoutStyle {
-    /// The light-preset token values (WART-20 asserts `Theme::light().layout_style()` equals
-    /// this). Public for examples and tests; not part of the supported API.
+    /// The light-preset values, `Theme::light().layout_style()`. Public for examples and
+    /// tests; not part of the supported API.
     #[doc(hidden)]
     pub fn test_fixture() -> LayoutStyle {
-        let font = |size: f32, weight: u16| Font {
-            family: "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif".to_string(),
-            size,
-            weight,
-            italic: false,
-        };
-        LayoutStyle {
-            padding: 16.0,
-            title_font: font(14.0, 600),
-            title_gap: 8.0,
-            tick_font: font(12.0, 400),
-            tick_length: 4.0,
-            tick_padding: 4.0,
-            axis_title_font: font(12.0, 500),
-            axis_title_gap: 8.0,
-            legend_font: font(12.0, 400),
-            legend_swatch: 12.0,
-            legend_swatch_gap: 4.0,
-            legend_item_gap: 16.0,
-            legend_row_gap: 4.0,
-            legend_gap: 8.0,
-        }
+        crate::theme::Theme::light().layout_style()
     }
 }

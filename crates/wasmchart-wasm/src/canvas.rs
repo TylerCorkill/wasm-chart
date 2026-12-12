@@ -1,7 +1,7 @@
 //! The Canvas2D chart handle exported from `canvas.wasm`.
 
 use wasm_bindgen::prelude::*;
-use wasmchart_core::theme::LIGHT_BACKGROUND;
+use wasmchart_core::theme::Theme;
 use wasmchart_render::canvas2d;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
@@ -32,7 +32,7 @@ impl Handle {
             &self.ctx,
             self.canvas.width(),
             self.canvas.height(),
-            LIGHT_BACKGROUND,
+            Theme::light().background,
         );
         Ok(())
     }
