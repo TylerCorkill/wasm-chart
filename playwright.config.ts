@@ -10,6 +10,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: { trace: 'retain-on-failure' },
+  // Builds the plain fixtures of @wasmchart/esbuild-plugin into `dist-pw/` (WART-46). Needs `pnpm build`.
+  globalSetup: ['./packages/esbuild-plugin/tests/browser/global-setup.ts'],
   projects: [
     {
       name: 'chromium-webgpu',
@@ -73,6 +75,24 @@ export default defineConfig({
             url: 'http://localhost:3056',
             reuseExistingServer: !process.env.CI,
             timeout: 300_000,
+          },
+        ]
+      : []),
+    {
+      // The plain fixtures of @wasmchart/esbuild-plugin, built by its globalSetup (WART-46).
+      command: 'node packages/conformance/scripts/static-server.mjs --root packages/esbuild-plugin/tests/fixtures',
+      env: { WASMCHART_STATIC_PORT: '4177' },
+      url: 'http://localhost:4177/line-only/index.html',
+      reuseExistingServer: !process.env.CI,
+    },
+    ...(process.env.WASMCHART_ANGULAR === '1'
+      ? [
+          {
+            // The Angular builds of @wasmchart/esbuild-plugin's fixtures; `pnpm --filter @wasmchart/esbuild-plugin test:angular` builds them first (WART-46).
+            command: 'node packages/conformance/scripts/static-server.mjs --root packages/esbuild-plugin/tests/fixtures',
+            env: { WASMCHART_STATIC_PORT: '4178' },
+            url: 'http://localhost:4178/line-only/index.html',
+            reuseExistingServer: !process.env.CI,
           },
         ]
       : []),
