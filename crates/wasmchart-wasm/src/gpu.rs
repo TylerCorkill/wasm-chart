@@ -4,7 +4,8 @@
 use std::cell::RefCell;
 
 use wasm_bindgen::prelude::*;
-use wasmchart_core::theme::{LIGHT_BACKGROUND, Rgba};
+use wasmchart_core::scene::Color;
+use wasmchart_core::theme::Theme;
 use wasmchart_render::wgpu;
 use web_sys::HtmlCanvasElement;
 
@@ -87,7 +88,7 @@ pub async fn gpu_handle_new(canvas: HtmlCanvasElement) -> Result<Handle, JsError
     })
 }
 
-fn wgpu_color(c: Rgba) -> wgpu::Color {
+fn wgpu_color(c: Color) -> wgpu::Color {
     wgpu::Color {
         r: f64::from(c.r) / 255.0,
         g: f64::from(c.g) / 255.0,
@@ -100,7 +101,7 @@ fn wgpu_color(c: Rgba) -> wgpu::Color {
 impl Handle {
     /// Clears the whole canvas (its size now) to the theme background.
     pub fn render(&mut self) -> Result<(), JsError> {
-        let color = wgpu_color(LIGHT_BACKGROUND);
+        let color = wgpu_color(Theme::light().background);
         GPU.with(|g| {
             let g = g.borrow();
             let gpu = g.as_ref().ok_or_else(|| err("no GPU device"))?;

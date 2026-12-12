@@ -5,16 +5,17 @@
 //! to `tests/fixtures/empty-axes.scene.json`, which the renderers and the conformance suite
 //! draw.
 
-use super::{GridOptions, GuideStyle, axis_marks, axis_ticks, grid_marks, tick_count, title_marks};
-use crate::layout::{AxisId, LayoutInput, LayoutStyle, compute_layout};
+use super::{GridOptions, axis_marks, axis_ticks, grid_marks, tick_count, title_marks};
+use crate::layout::{AxisId, LayoutInput, compute_layout};
 use crate::scale::{ContinuousScale, LinearScale};
-use crate::scene::{Color, Scene, Size};
+use crate::scene::{Scene, Size};
 use crate::text::{FixedMetrics, TextMeasure};
+use crate::theme::Theme;
 
 /// Builds the scene of an empty chart: gridlines, axis lines and ticks, tick labels, axis
 /// titles and the chart title, in that order (X guides before Y guides).
 ///
-/// Scales are linear. Inside the layout's tick-label callback a scale over `[0, length]` is
+/// Styles and background come from `theme`. Scales are linear. Inside the layout's tick-label callback a scale over `[0, length]` is
 /// niced with `tick_count(length, spacing)`; after layout both scales are rebuilt from the
 /// original domains over the final plot, niced again at the final length, and the final ticks
 /// come from [`axis_ticks`]. A final label wider than layout measured is accepted.
@@ -28,12 +29,12 @@ pub fn empty_chart(
     x_title: Option<&str>,
     y_title: Option<&str>,
     grid: GridOptions,
-    guide: &GuideStyle,
-    layout_style: &LayoutStyle,
+    theme: &Theme,
     measure: &dyn TextMeasure,
-    background: Color,
 ) -> Scene {
-    let mut scene = Scene::new(size, background);
+    let guide = &theme.guide_style();
+    let layout_style = &theme.layout_style();
+    let mut scene = Scene::new(size, theme.background);
     let nice = |domain: [f64; 2], range: [f64; 2], spacing: f32| -> Option<LinearScale> {
         let len = (range[1] - range[0]).abs() as f32;
         LinearScale::new(domain, range)
@@ -92,7 +93,7 @@ pub fn empty_chart(
 
 /// The scene behind `tests/fixtures/empty-axes.scene.json` and the `empty-chart` snapshot
 /// (X11 defaults): 640 by 400, x `[0, 100]`, y `[0, 1]`, title `Empty chart`, axis titles `x`
-/// and `y`, default grid, light-preset styles, `FixedMetrics`, white background.
+/// and `y`, default grid, `Theme::light()`, `FixedMetrics`.
 pub fn default_empty_chart() -> Scene {
     empty_chart(
         Size { w: 640.0, h: 400.0 },
@@ -102,9 +103,7 @@ pub fn default_empty_chart() -> Scene {
         Some("x"),
         Some("y"),
         GridOptions::default(),
-        &GuideStyle::test_fixture(),
-        &LayoutStyle::test_fixture(),
+        &Theme::light(),
         &FixedMetrics,
-        Color::rgb(255, 255, 255),
     )
 }

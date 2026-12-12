@@ -1,7 +1,7 @@
 use super::*;
 use crate::layout::{AxisId, Layout};
 use crate::scale::{ContinuousScale, LinearScale};
-use crate::scene::{Anchor, Color, HAlign, Mark, Rect, Size, TextRole, VAlign};
+use crate::scene::{Anchor, HAlign, Mark, Rect, Size, TextRole, VAlign};
 use crate::text::FixedMetrics;
 use fixture::{default_empty_chart, empty_chart};
 
@@ -226,10 +226,8 @@ fn degenerate_layout_gives_no_marks() {
         Some("x"),
         Some("y"),
         GridOptions::default(),
-        &style,
-        &crate::layout::LayoutStyle::test_fixture(),
+        &crate::theme::Theme::light(),
         &FixedMetrics,
-        Color::rgb(255, 255, 255),
     );
     assert!(scene.marks.is_empty());
 }
@@ -397,7 +395,9 @@ fn default_empty_chart_follows_the_mark_order() {
         .marks
         .iter()
         .map(|m| match m {
-            Mark::Line { stroke, .. } if stroke.color == Color::rgb(0xe6, 0xe8, 0xeb) => "grid",
+            Mark::Line { stroke, .. } if stroke.color == GuideStyle::test_fixture().grid.color => {
+                "grid"
+            }
             Mark::Line { .. } => "line",
             Mark::Text {
                 role: TextRole::TickLabel,
