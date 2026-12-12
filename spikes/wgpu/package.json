@@ -1,0 +1,12 @@
+{
+  "name": "wasmchart-spike-wgpu",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "vite": "8.4.1"
+  }
+}

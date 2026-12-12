@@ -12,7 +12,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run --passWithNoTests",
     "check:dist": "node scripts/check-dist.mjs",
-    "check:ssr": "node scripts/ssr-import-check.mjs"
+    "check:ssr": "node scripts/ssr-import-check.mjs",
+    "spike:wgpu": "pnpm --filter wasmchart-spike-wgpu exec node check.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",
