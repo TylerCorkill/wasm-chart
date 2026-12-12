@@ -46,6 +46,8 @@ type Glue = {
   fixture_gpu_stats: () => Stats | null;
   fixture_gpu_read_pixels: (canvas: HTMLCanvasElement) => Promise<{ width: number; height: number; data: Uint8Array }>;
   set_gpu_backend_pref: (pref: string) => void;
+  fixture_gpu_destroy_device: () => boolean;
+  fixture_gpu_lost: () => string | null;
 };
 
 /** Opens a fresh fixture page and loads gpu.test.wasm. `pref` is stored before anything renders. */
@@ -67,18 +69,34 @@ async function fixture(page: Page, name: string): Promise<{ json: string; scene:
   return { json, scene: JSON.parse(json) as Scene };
 }
 
-/** Renders `json` onto a new canvas `#c` of `w` x `h` CSS px at the page's DPR. */
+/**
+ * Renders `json` onto a new canvas `#c` of `w` x `h` CSS px at the page's DPR.
+ *
+ * The CI runner's software WebGPU stack destroys the device a moment (13 to 300 ms, shown with plain
+ * JS and no wasm) after the first GPU work of a page. The renderer then rejects with "the gpu device
+ * was lost" and the next new canvas gets a new device, so a render that hits the loss is repeated on
+ * a fresh canvas. The assertions are unchanged: a draw count or pixel is never taken from a failed
+ * render.
+ */
 async function render(page: Page, json: string, w = 640, h = 400): Promise<{ backing: number[]; stats: Stats }> {
   return page.evaluate(
     async ({ json, w, h }) => {
       const glue = (window as unknown as { glue: Glue }).glue;
-      const canvas = document.createElement('canvas');
-      canvas.id = 'c';
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      document.body.append(canvas);
-      await glue.fixture_render_gpu(canvas, json, w, h, window.devicePixelRatio);
-      return { backing: [canvas.width, canvas.height], stats: glue.fixture_gpu_stats()! };
+      for (let attempt = 1; ; attempt++) {
+        const canvas = document.createElement('canvas');
+        canvas.id = 'c';
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+        document.body.append(canvas);
+        try {
+          await glue.fixture_render_gpu(canvas, json, w, h, window.devicePixelRatio);
+        } catch (e) {
+          canvas.remove();
+          if (attempt >= 5 || !String((e as Error).message).includes('the gpu device was lost')) throw e;
+          continue;
+        }
+        return { backing: [canvas.width, canvas.height], stats: glue.fixture_gpu_stats()! };
+      }
     },
     { json, w, h },
   );
@@ -552,5 +570,45 @@ test.describe('backend selection', () => {
     await snapshot(page);
     expect(stats.backend).toBe('webgl2');
     expect(await pixel(page, 1, 1)).toEqual(rgba(scene.background));
+  });
+});
+
+test.describe('a lost device', () => {
+  test.use({ deviceScaleFactor: 1 });
+
+  test('rejects the render instead of hanging, and the next new canvas gets a new device', async ({ page }) => {
+    await open(page);
+    const { json } = await fixture(page, 'empty-axes');
+    const first = await render(page, json);
+    test.skip(first.stats.backend !== 'webgpu', 'destroying the device is a WebGPU lane test');
+    const result = await page.evaluate(
+      async ({ json }) => {
+        const glue = (window as unknown as { glue: Glue }).glue;
+        const canvas = document.getElementById('c') as HTMLCanvasElement;
+        const attempt = async (c: HTMLCanvasElement) => {
+          try {
+            await glue.fixture_render_gpu(c, json, 640, 400, 1);
+            return null;
+          } catch (e) {
+            return (e as Error).message;
+          }
+        };
+        if (!glue.fixture_gpu_destroy_device()) return { error: 'no device to destroy' };
+        // The browser reports the loss asynchronously.
+        for (let i = 0; i < 100 && !glue.fixture_gpu_lost(); i++) await new Promise((r) => setTimeout(r, 20));
+        const lost = glue.fixture_gpu_lost();
+        const sameCanvas = await attempt(canvas);
+        const fresh = document.createElement('canvas');
+        document.body.append(fresh);
+        const newCanvas = await attempt(fresh);
+        return { lost, sameCanvas, newCanvas, after: glue.fixture_gpu_lost() ?? null, backend: glue.fixture_gpu_stats()?.backend };
+      },
+      { json },
+    );
+    // The new device may be a WebGL2 one: 'auto' falls back when WebGPU cannot make a device again.
+    expect(result).toMatchObject({ after: null, newCanvas: null });
+    // The reason is the browser's: "Destroyed", or "Unknown" when the runner lost the device first.
+    expect(result.lost).toBeTruthy();
+    expect(result.sameCanvas).toContain('the gpu device was lost');
   });
 });
