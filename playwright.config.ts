@@ -64,6 +64,14 @@ export default defineConfig({
       url: 'http://localhost:4180/',
       reuseExistingServer: !process.env.CI,
     },
+    {
+      // The `line-only` fixture of @wasmchart/vite-plugin, built (trimmed) and previewed (WART-44). Run `pnpm build` first.
+      command:
+        'pnpm --filter @wasmchart/vite-plugin-tests-vite-8 exec vite build --config ../fixtures/line-only/vite.config.ts --outDir ../../.out/line-only && pnpm --filter @wasmchart/vite-plugin-tests-vite-8 exec vite preview --config ../fixtures/line-only/vite.config.ts --outDir ../../.out/line-only --port 4176 --strictPort',
+      url: 'http://localhost:4176/',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
     ...(process.env.WASMCHART_TURBOPACK === '1'
       ? [
           {

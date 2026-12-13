@@ -83,6 +83,8 @@ jobs:
       - name: Extract the packed packages for the pack and auto-entry checks (WART-42)
         run: node packages/conformance/scripts/prepare-static.mjs
       - run: pnpm test
+      - name: The Vite plugin builds the fixtures with each supported Vite major (WART-44)
+        run: pnpm --filter @wasmchart/vite-plugin test
       - run: pnpm check:ssr
       - name: Generated spec types are up to date (WART-12)
         run: pnpm gen:types && git diff --exit-code packages/api/src/generated && test -z "$(git status --porcelain packages/api/src/generated)"
@@ -106,6 +108,7 @@ jobs:
           path: |
             packages/canvas/dist
             packages/gpu/dist
+            packages/vite-plugin/dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wasm-unstripped
