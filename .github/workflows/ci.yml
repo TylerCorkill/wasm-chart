@@ -274,7 +274,7 @@ jobs:
             playwright-report/
             test-results/
 
-  # Smoke apps (WART-48): tiny real apps built against freshly packed tarballs. 82 combinations; only
+  # Smoke apps (WART-48): tiny real apps built against freshly packed tarballs. 130 combinations; only
   # `smoke-gate` is a required check. Each leg checks first whether anything relevant changed.
   smoke:
     name: smoke (${{ matrix.app }}, ${{ matrix.pkg }}, ${{ matrix.charts }}, trim ${{ matrix.trim }})
@@ -284,7 +284,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [vite-vanilla, webpack-vanilla, esbuild-vanilla, react19, react18, vue, svelte, svelte-prev, angular, angular-prev]
+        app: [vite-vanilla, webpack-vanilla, esbuild-vanilla, react19, react18, vue, svelte, svelte-prev, angular, angular-prev, next-webpack, next-turbopack, nuxt, nuxt-prev, sveltekit, sveltekit-prev]
         pkg: [canvas, gpu]
         charts: [both, line]
         trim: ['on', 'off']
