@@ -7,7 +7,7 @@
 //
 // The port comes from the environment variable WASMCHART_STATIC_PORT (default 4180). Files are
 // served as they are, with no CORS headers (same origin); a missing file is a 404 and a directory
-// has no listing.
+// has no listing (a path ending in `/` serves that directory's index.html, WART-46).
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -38,7 +38,7 @@ function fileFor(urlPath) {
   } catch {
     return undefined;
   }
-  const rel = decoded === '/' ? '/index.html' : decoded;
+  const rel = decoded.endsWith('/') ? `${decoded}index.html` : decoded;
   const file = normalize(join(root, rel));
   if (file !== root && !file.startsWith(root + sep)) return undefined;
   try {

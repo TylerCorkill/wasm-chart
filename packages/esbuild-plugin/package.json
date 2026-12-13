@@ -1,0 +1,36 @@
+{
+  "name": "@wasmchart/esbuild-plugin",
+  "version": "0.0.0",
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "description": "esbuild plugin that removes the unused charts from wasm-chart's wasm and copies it to the output.",
+  "files": ["dist"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "engines": { "node": ">=24" },
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "pretest": "node scripts/pretest.mjs",
+    "test": "vitest run --root ../.. packages/esbuild-plugin",
+    "pretest:angular": "node scripts/pretest.mjs",
+    "test:angular": "node tests/angular/run.mjs"
+  },
+  "dependencies": {
+    "binaryen": "132.0.0"
+  },
+  "peerDependencies": {
+    "esbuild": "^0.27.0 || ^0.28.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@wasmchart/canvas": "workspace:*",
+    "@wasmchart/gpu": "workspace:*",
+    "@wasmchart/trim": "workspace:*",
+    "esbuild": "0.28.2",
+    "esbuild-latest": "npm:esbuild@0.28.2",
+    "esbuild-prev": "npm:esbuild@0.27.7"
+  }
+}

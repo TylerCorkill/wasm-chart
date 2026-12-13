@@ -4,6 +4,10 @@ packages:
   - "spikes/*"
   - "bench/*"
   - "packages/cli/tests/fixtures/*"
+  - "packages/esbuild-plugin/tests/fixtures/*"
   - "packages/vite-plugin/tests/*"
 allowBuilds:
   esbuild: true
+  "@parcel/watcher": false
+  lmdb: false
+  msgpackr-extract: false
