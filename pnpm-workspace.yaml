@@ -4,5 +4,6 @@ packages:
   - "spikes/*"
   - "bench/*"
   - "packages/cli/tests/fixtures/*"
+  - "packages/vite-plugin/tests/*"
 allowBuilds:
   esbuild: true

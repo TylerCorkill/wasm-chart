@@ -11,7 +11,8 @@
       "@wasmchart/canvas",
       "@wasmchart/gpu",
       "@wasmchart/cli",
-      "@wasmchart/webpack-plugin"
+      "@wasmchart/webpack-plugin",
+      "@wasmchart/vite-plugin"
     ]
   ],
   "linked": [],
