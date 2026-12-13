@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { DEFAULT_MAX_DIFF_RATIO, DEFAULT_THRESHOLD } from './load-cases';

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures';
 import { screenshotCentrePixel } from '../../../../tests/browser/helpers/pixels';
 
 // One script tag from a CDN gives a working chart (WART-42): the release build of each package,

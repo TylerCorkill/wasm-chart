@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { loadCases, repoRoot, sceneJson, snapshotPath, toleranceOf, type Case } from './load-cases';

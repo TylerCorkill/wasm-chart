@@ -48,6 +48,16 @@ export function createChartFactory<E extends Glue>(cfg: {
       current = created;
     });
     handle.specDomHooks.push((next) => labelCanvas(current, next));
+    // Test-only registry (WART-51): the Playwright fixture sets a symbol-keyed array on the page; a no-op otherwise.
+    const registry = (globalThis as Record<symbol, unknown>)[Symbol.for('wasmchart.testCharts')];
+    if (Array.isArray(registry)) {
+      const chart = handle.chart;
+      registry.push(chart);
+      handle.disposers.push(() => {
+        const at = registry.indexOf(chart);
+        if (at >= 0) registry.splice(at, 1);
+      });
+    }
     handle.start();
     return handle.chart;
   };

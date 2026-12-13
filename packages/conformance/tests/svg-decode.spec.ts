@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Every committed SVG snapshot (WART-21, `tests/snapshots/*.snap.svg`) must decode in the
 // browser. Needs no wasm and no server: files are read in Node and loaded as data: URLs.
