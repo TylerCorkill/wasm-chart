@@ -114,7 +114,7 @@ async function main() {
       rmSync(tmp, { recursive: true, force: true });
     }
   } else {
-    const install = spawnSync('pnpm', ['install', '--ignore-workspace', '--no-frozen-lockfile'], { cwd: workDir, env, stdio: 'inherit' });
+    const install = spawnSync('pnpm', ['install', '--ignore-workspace', '--no-frozen-lockfile', '--config.strict-dep-builds=false'], { cwd: workDir, env, stdio: 'inherit' });
     if (install.status !== 0) throw new Error(`pnpm install failed (exit ${install.status})`);
   }
 
@@ -139,9 +139,12 @@ async function main() {
     const url = `http://localhost:${port}/`;
     await waitFor200(url, 60_000);
 
+    // gpu runs use chromium-webgpu (T1). CI's software WebGPU reads blank, so CI sets SMOKE_GPU_PROJECT=chromium-webgl2
+    // (the gpu package then takes its WebGL2 path; the backend check accepts either).
+    const project = pkg === 'gpu' ? (process.env.SMOKE_GPU_PROJECT ?? 'chromium-webgpu') : 'chromium-webgl2';
     const spec = spawnSync(
       'pnpm',
-      ['exec', 'playwright', 'test', SPEC, `--project=${pkg === 'gpu' ? 'chromium-webgpu' : 'chromium-webgl2'}`, '--retries=0'],
+      ['exec', 'playwright', 'test', SPEC, `--project=${project}`, '--retries=0'],
       {
         cwd: repoRoot,
         stdio: 'inherit',

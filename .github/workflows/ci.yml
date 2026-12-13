@@ -310,6 +310,8 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         env:
           SMOKE_SKIP_BUILD: '1'
+          # The runner's software WebGPU reads blank canvases and loses its device; the gpu package falls back to WebGL2 here.
+          SMOKE_GPU_PROJECT: chromium-webgl2
           APP: ${{ matrix.app }}
           PKG: ${{ matrix.pkg }}
           CHARTS: ${{ matrix.app == 'html-cdn' && '' || matrix.charts }}
