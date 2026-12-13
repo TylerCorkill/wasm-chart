@@ -1,0 +1,46 @@
+/* Live examples always use the light chart theme (P6), so the frame is white in both site themes.
+   No border or padding on the frame: the tests take an element screenshot of it and look for pixels
+   that are not white. The ring is a box-shadow, which lies outside the element. */
+.live-example {
+  margin: 16px 0 24px;
+  background: #ffffff;
+  color: #1f2328;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--vp-c-divider);
+  overflow: hidden;
+}
+
+/* A chart needs a definite size and no padding. */
+.live-example-box {
+  width: 100%;
+  max-width: 640px;
+  height: 300px;
+}
+
+.live-example-small .live-example-box {
+  height: 200px;
+}
+
+.live-example output,
+.live-example .live-example-controls {
+  display: block;
+  padding: 8px 12px;
+  font: 13px/1.4 var(--vp-font-family-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.live-example .live-example-controls button {
+  margin-right: 8px;
+  padding: 2px 10px;
+  border: 1px solid #8c959f;
+  border-radius: 4px;
+  background: #f6f8fa;
+  color: #1f2328;
+  font: 13px var(--vp-font-family-base);
+  cursor: pointer;
+}
+
+.warnings-table td:nth-child(1) {
+  white-space: nowrap;
+}

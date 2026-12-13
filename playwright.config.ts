@@ -2,16 +2,23 @@ import { defineConfig } from '@playwright/test';
 
 // The single Playwright config for the repo (T1). Later tickets add specs and webServer
 // entries, never projects. Run `pnpm build` before `pnpm test:browser`.
+// The docs site specs run only in `.github/workflows/docs.yml` with DOCS_SITE=1 (WART-53), against
+// the site built once with `pnpm --filter docs-site build`. In that mode they are the only specs and
+// the preview server is the only server, so `ci.yml`'s browser jobs never need the built site.
+const docsSite = process.env.DOCS_SITE === '1';
+
 export default defineConfig({
   testDir: '.',
-  testMatch: ['tests/browser/**/*.spec.ts', 'packages/*/tests/**/*.spec.ts', 'examples/**/tests/**/*.spec.ts'],
+  testMatch: docsSite
+    ? ['docs-site/tests/**/*.spec.ts']
+    : ['tests/browser/**/*.spec.ts', 'packages/*/tests/**/*.spec.ts', 'examples/**/tests/**/*.spec.ts'],
   // The Turbopack spec of @wasmchart/cli runs a Next.js build; only the `cli-turbopack` CI job enables it (WART-47).
   testIgnore: ['**/node_modules/**', ...(process.env.WASMCHART_TURBOPACK === '1' ? [] : ['**/packages/cli/tests/turbopack.spec.ts'])],
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: { trace: 'retain-on-failure' },
   // Builds the plain fixtures of @wasmchart/esbuild-plugin into `dist-pw/` (WART-46). Needs `pnpm build`.
-  globalSetup: ['./packages/esbuild-plugin/tests/browser/global-setup.ts'],
+  globalSetup: docsSite ? [] : ['./packages/esbuild-plugin/tests/browser/global-setup.ts'],
   projects: [
     {
       name: 'chromium-webgpu',
@@ -42,7 +49,14 @@ export default defineConfig({
     { name: 'firefox', use: { browserName: 'firefox' } },
     { name: 'webkit', use: { browserName: 'webkit' } },
   ],
-  webServer: [
+  webServer: docsSite ? [
+    {
+      // The already-built docs site (WART-53); `pnpm --filter docs-site build` first.
+      command: 'pnpm --filter docs-site preview',
+      url: 'http://localhost:4179/Wasm-chart/',
+      reuseExistingServer: !process.env.CI,
+    },
+  ] : [
     {
       command: 'pnpm smoke:serve',
       url: 'http://localhost:4173',

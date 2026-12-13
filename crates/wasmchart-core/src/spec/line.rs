@@ -35,9 +35,13 @@ pub struct SeriesSpec {
     #[cfg_attr(feature = "ts", tsify(type = "DataInput"))]
     pub data: DataSlot,
     /// Colour override: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+    ///
+    /// @default the next colour of the theme palette
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub color: Option<String>,
     /// Override of the chart's `markers` for this series.
+    ///
+    /// @default the chart's `markers`
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub markers: Option<bool>,
 }
@@ -89,12 +93,18 @@ pub struct LineSpec {
     /// The lines. An empty array is a valid, empty chart.
     pub series: Vec<SeriesSpec>,
     /// How points are joined.
+    ///
+    /// @default 'linear'
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub curve: Option<CurveKind>,
     /// Show the legend.
+    ///
+    /// @default true with 2 or more series, false with 1
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub legend: Option<bool>,
     /// Draw point markers.
+    ///
+    /// @default false
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub markers: Option<bool>,
 }

@@ -48,21 +48,31 @@ pub struct AxisSpec {
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub field: Option<String>,
     /// The scale; omitted means the chart's default.
+    ///
+    /// @default linear; a line chart's x axis is time when every x column holds Dates
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub scale: Option<ScaleKind>,
     /// Axis title.
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub label: Option<String>,
     /// Include zero in the domain.
+    ///
+    /// @default false
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub zero: Option<bool>,
     /// Format and tick time in UTC instead of local time (only with a time scale).
+    ///
+    /// @default false
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub utc: Option<bool>,
     /// Draw gridlines.
+    ///
+    /// @default true on the y axis, false on the x axis
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub grid: Option<bool>,
     /// Histogram normalisation (histogram y axis only).
+    ///
+    /// @default 'count'
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub normalize: Option<Normalize>,
 }
@@ -76,9 +86,13 @@ pub struct CommonSpec {
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub title: Option<String>,
     /// Colour theme; light when omitted.
+    ///
+    /// @default 'light'
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub theme: Option<ThemeName>,
     /// Show the hover tooltip; on when omitted.
+    ///
+    /// @default true
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub tooltip: Option<bool>,
     /// Accessible name of the chart; an empty string falls back to the title.

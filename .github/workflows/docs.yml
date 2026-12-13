@@ -1,0 +1,83 @@
+name: docs
+
+# The docs site (WART-53, D19): built and tested on every PR (no `paths` filter: `docs / build` is a
+# required check and a skipped required check would block merges), deployed to GitHub Pages on push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TZ: UTC
+
+jobs:
+  build:
+    # The job name is the required status context. A bare `build` would clash with ci.yml's `build`.
+    name: docs / build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The same toolchain setup as ci.yml's `build` job (WART-10).
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Read wasm-bindgen version from Cargo.lock
+        id: wbg
+        run: echo "version=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with:
+          tool: wasm-bindgen@${{ steps.wbg.outputs.version }}
+      - uses: ./.github/actions/setup-pnpm
+      # The site imports the workspace builds of @wasmchart/canvas and @wasmchart/gpu.
+      - run: pnpm build
+      - name: Generate the spec reference from the generated spec types
+        run: node docs-site/scripts/gen-spec-reference.mjs
+      - name: Every public export and Chart member is documented with a live example
+        run: node docs-site/scripts/check-api-coverage.mjs
+      - name: Generator, coverage and warnings loader tests
+        run: pnpm --filter docs-site test
+      - name: Build the site
+        run: pnpm --filter docs-site build
+      - name: Playwright browser cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Every live example renders and no page logs an error
+        run: DOCS_SITE=1 pnpm exec playwright test --project=chromium-webgl2
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-docs
+          path: |
+            playwright-report/
+            test-results/
+      - name: Upload the site (Pages artifact, also the PR artifact)
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs-site/.vitepress/dist
+
+  deploy:
+    name: deploy
+    needs: build
+    # Not a required check. Only the main branch deploys.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
