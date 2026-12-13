@@ -9,8 +9,19 @@ async function fresh() {
 function stubFonts() {
   const fonts = new EventTarget() as EventTarget & { ready: Promise<unknown> };
   fonts.ready = Promise.resolve(fonts);
-  const add = vi.spyOn(fonts, 'addEventListener');
-  const remove = vi.spyOn(fonts, 'removeEventListener');
+  // Only `loadingdone` listeners are counted; the extra `loading` listener is the WebKit fallback (WART-51).
+  const add = vi.fn();
+  const remove = vi.fn();
+  const addEventListener = fonts.addEventListener.bind(fonts);
+  const removeEventListener = fonts.removeEventListener.bind(fonts);
+  fonts.addEventListener = (type, ...rest) => {
+    if (type === 'loadingdone') add(type);
+    addEventListener(type, ...rest);
+  };
+  fonts.removeEventListener = (type, ...rest) => {
+    if (type === 'loadingdone') remove(type);
+    removeEventListener(type, ...rest);
+  };
   (globalThis as { document?: unknown }).document = { fonts };
   return { fonts, add, remove, fire: () => fonts.dispatchEvent(new Event('loadingdone')) };
 }
@@ -101,6 +112,31 @@ describe('fonts listener lifecycle', () => {
     s.fire();
     expect(after).toHaveBeenCalledTimes(1);
     expect(err).toHaveBeenCalled();
+  });
+
+  it('WebKit: `loading` without `loadingdone` runs the callbacks once, when `ready` resolves', async () => {
+    const { onFontsChanged } = await fresh();
+    const cb = vi.fn();
+    onFontsChanged(cb);
+    s.fonts.dispatchEvent(new Event('loading'));
+    await vi.waitFor(() => expect(cb).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it('`loading` then `loadingdone` runs the callbacks once, whichever comes first', async () => {
+    const { onFontsChanged } = await fresh();
+    const cb = vi.fn();
+    onFontsChanged(cb);
+    s.fonts.dispatchEvent(new Event('loading'));
+    s.fire();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(cb).toHaveBeenCalledTimes(1);
+    // ready first, then the event (the other order)
+    s.fonts.dispatchEvent(new Event('loading'));
+    await new Promise((r) => setTimeout(r, 10));
+    s.fire();
+    expect(cb).toHaveBeenCalledTimes(2);
   });
 
   it('fontsReady returns document.fonts.ready', async () => {

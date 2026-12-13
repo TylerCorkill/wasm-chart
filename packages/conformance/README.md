@@ -44,7 +44,7 @@ On failure the spec writes `actual.png`, `expected.png` and `diff.png` (changed 
 
 ## Browsers and projects
 
-The root `playwright.config.ts` has exactly four projects (T1); every spec runs in all of them unless it says otherwise, and each is a required `browser (<project>)` check on main.
+The root `playwright.config.ts` has exactly four projects (T1); every spec runs in all of them unless it says otherwise. `chromium-webgpu`, `chromium-webgl2` and `webkit` are required `browser (<project>)` checks on main; `firefox` stays non-gating because the CI runners have no WebGL2 for it, so the gpu package cannot start there.
 
 | Project | Engine | `gpu` package backend | `toleranceMultiplier` |
 | ------- | ------ | --------------------- | --------------------- |
