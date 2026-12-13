@@ -1,0 +1,20 @@
+{
+  "name": "wasmchart-smoke-vite-vanilla",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "smoke": {
+    "outDir": "dist"
+  },
+  "dependencies": {
+    "@wasmchart/canvas": "0.0.0",
+    "@wasmchart/vite-plugin": "0.0.0"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vite": "8.4.2"
+  }
+}

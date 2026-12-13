@@ -1,0 +1,14 @@
+{
+  "name": "wasmchart-smoke-html-cdn",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "build": "node -e \"\""
+  },
+  "smoke": {
+    "outDir": "."
+  },
+  "dependencies": {
+    "@wasmchart/canvas": "0.0.0"
+  }
+}
