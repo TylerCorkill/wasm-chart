@@ -32,5 +32,6 @@ packages/cli/tests/fixtures/*/.next/
 packages/cli/tests/fixtures/*/next-env.d.ts
 packages/cli/tests/fixtures/*/tsconfig.tsbuildinfo
 .static/
+packages/webpack-plugin/tests/.out/
 packages/vite-plugin/tests/.out/
 packages/vite-plugin/tests/.tmp/
