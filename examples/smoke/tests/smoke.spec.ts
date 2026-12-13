@@ -3,7 +3,7 @@
 // `pnpm test:browser` runs find nothing to run here. Contract: examples/smoke/README.md.
 import { expect, test, type Page, type Response } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +16,73 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const WINDOW_MS = 5_000;
 /** The WART-49 framework apps: they also get the hover, update and toggle checks. */
 const FRAMEWORK_APPS = ['react19', 'react18', 'vue', 'svelte', 'svelte-prev', 'angular', 'angular-prev'];
+
+/** The WART-50 server-rendering apps: they also get the server checks (plain GET, `server.log`, build checks). */
+const SSR_APPS = ['next-webpack', 'next-turbopack', 'nuxt', 'nuxt-prev', 'sveltekit', 'sveltekit-prev'];
+/** The Next.js version both Next apps pin, and the bundler banners it prints (`▲ Next.js <version> (<bundler>)`), observed on a real build. */
+const NEXT_VERSION = '16.5.0';
+const NEXT_BANNER = { 'next-webpack': `Next.js ${NEXT_VERSION} (webpack)`, 'next-turbopack': `Next.js ${NEXT_VERSION} (Turbopack)` } as const;
+/** What a server-side evaluation of the packages must never log (WART-50 check 2). */
+const SERVER_LOG_FORBIDDEN = ['ReferenceError', 'window is not defined', 'document is not defined'];
+const workDir = process.env.SMOKE_WORKDIR ?? '';
+
+/** Every file under `dir` (relative, `/`-separated), skipping a top-level `cache` directory (the CLI's scope, WART-47). */
+function filesUnder(dir: string, rel = ''): string[] {
+  const out: string[] = [];
+  for (const e of readdirSync(join(dir, rel), { withFileTypes: true })) {
+    const r = rel === '' ? e.name : `${rel}/${e.name}`;
+    if (r === 'cache') continue;
+    if (e.isDirectory()) out.push(...filesUnder(dir, r));
+    else if (e.isFile()) out.push(r);
+  }
+  return out;
+}
+
+/** WART-50 checks 2 (plain GET), 4 (Turbopack trim leaves no old wasm name), 5 and 6 (Next build log and server wasm). */
+async function ssrChecks(page: Page, baseUrl: string): Promise<void> {
+  // Check 2: the server's HTML, without running any JS, has the elements and the server-import proof.
+  const res = await page.request.get(baseUrl);
+  expect(res.status()).toBe(200);
+  const html = await res.text();
+  expect(html).toContain('<wasm-chart');
+  expect(html).toContain('data-server-import="function"');
+
+  if (app === 'next-turbopack' && trim === 'on' && charts === 'line') {
+    // Check 4: no file under .next (except cache/) still has a name the pre-trim wasm had. With both charts the
+    // CLI has nothing to remove and keeps the file name.
+    const names = JSON.parse(readFileSync(join(workDir, '.next-smoke-pretrim.json'), 'utf8')) as string[];
+    expect(names.length, 'the pre-trim wasm names recorded by smoke-trim.mjs').toBeGreaterThan(0);
+    const next = join(workDir, '.next');
+    for (const file of filesUnder(next)) {
+      const bytes = readFileSync(join(next, file));
+      for (const name of names) {
+        expect(bytes.includes(name), `${file} still names the untrimmed ${name}`).toBe(false);
+      }
+    }
+  }
+
+  if (app === 'next-webpack' || app === 'next-turbopack') {
+    const log = readFileSync(join(workDir, 'build.log'), 'utf8');
+    // Check 6: each Next app built with its own bundler.
+    expect(log, `the build log has no "${NEXT_BANNER[app]}" banner`).toContain(NEXT_BANNER[app]);
+    if (app === 'next-webpack') expect(log).not.toContain('(Turbopack)');
+  }
+
+  if (app === 'next-webpack') {
+    // Check 5: the plugin skips the server compilers (no [wasmchart] line), so a server wasm keeps every chart.
+    const log = readFileSync(join(workDir, 'build.log'), 'utf8');
+    expect(log.split('\n').filter((l) => l.includes('[wasmchart]'))).toEqual([]);
+    const server = join(workDir, '.next', 'server');
+    const wasmFiles = existsSync(server) ? filesUnder(server).filter((f) => f.endsWith('.wasm')) : [];
+    for (const file of wasmFiles) {
+      const assert = spawnSync('node', [join(repoRoot, 'packages', 'trim', 'bin', 'assert-exports.mjs'), join(server, file), '--present', 'line_build,histogram_build'], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+      expect(assert.status, `server wasm ${file} lost an export: ${assert.stderr}${assert.stdout}`).toBe(0);
+    }
+  }
+}
 
 /** True when the PNG has a pixel that is not `#ffffff`. Runs in the page. */
 async function hasNonWhitePixel(page: Page, png: Buffer): Promise<boolean> {
@@ -130,7 +197,9 @@ if (url !== undefined && url !== '') {
     }
 
     // Check 4: exactly one application/wasm response, with the exports the trim switch and charts imply.
-    expect(wasm, `application/wasm responses: ${wasm.map((r) => r.url()).join(', ') || 'none'}`).toHaveLength(1);
+    // One file: a framework may prefetch it as well (Nuxt adds a prefetch link), which is a second response for the same URL.
+    const wasmUrls = [...new Set(wasm.map((r) => r.url()))];
+    expect(wasmUrls, `application/wasm responses: ${wasm.map((r) => r.url()).join(', ') || 'none'}`).toHaveLength(1);
     const file = testInfo.outputPath('served.wasm');
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, await wasm[0].body());
@@ -147,8 +216,16 @@ if (url !== undefined && url !== '') {
     expect(assert.status, `assert-exports ${flags.join(' ')}: ${assert.stderr}${assert.stdout}`).toBe(0);
 
     if (FRAMEWORK_APPS.includes(app)) await frameworkChecks(page);
+    if (SSR_APPS.includes(app)) await ssrChecks(page, url);
 
     // Check 1, evaluated last so a late error still counts.
     expect(problems, problems.join('\n')).toEqual([]);
+  });
+
+  // Check 2, server side: read after the whole run, so requests made while hydrating are covered.
+  test.afterAll(() => {
+    if (!SSR_APPS.includes(app)) return;
+    const log = readFileSync(join(workDir, 'server.log'), 'utf8');
+    for (const text of SERVER_LOG_FORBIDDEN) expect(log, `server.log mentions "${text}"`).not.toContain(text);
   });
 }
