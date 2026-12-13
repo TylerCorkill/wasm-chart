@@ -1,0 +1,9 @@
+@if (shown()) {
+  <wasm-chart id="line" [spec]="spec()" (chart-hover)="onHover($event)"></wasm-chart>
+}
+@if (hasHist) {
+  <wasm-chart id="hist" [spec]="histogramSpec"></wasm-chart>
+}
+<button id="update-title" (click)="updateTitle()">Update title</button>
+<button id="toggle" (click)="toggle()">Toggle line</button>
+<output id="last-hover">{{ last() }}</output>

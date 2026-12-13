@@ -14,6 +14,8 @@ const charts = process.env.SMOKE_CHARTS === 'line' ? 'line' : 'both';
 const trim = process.env.SMOKE_TRIM === 'on' ? 'on' : 'off';
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const WINDOW_MS = 5_000;
+/** The WART-49 framework apps: they also get the hover, update and toggle checks. */
+const FRAMEWORK_APPS = ['react19', 'react18', 'vue', 'svelte', 'svelte-prev', 'angular', 'angular-prev'];
 
 /** True when the PNG has a pixel that is not `#ffffff`. Runs in the page. */
 async function hasNonWhitePixel(page: Page, png: Buffer): Promise<boolean> {
@@ -29,6 +31,53 @@ async function hasNonWhitePixel(page: Page, png: Buffer): Promise<boolean> {
     }
     return false;
   }, png.toString('base64'));
+}
+
+/** The first series colour (WART-31); the series path is the `fill="none"` path stroked with it. */
+const SERIES_COLOUR = '#0072B2';
+
+/** The `[x, y]` of the `index`th vertex of the series path in a `toSVG()` string, in CSS px from the canvas's top-left. */
+function vertexOf(svg: string, index: number): [number, number] {
+  for (const m of svg.matchAll(/<path\b[^>]*>/g)) {
+    const tag = m[0];
+    const attr = (name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(tag)?.[1];
+    if (attr('fill') !== 'none' || attr('stroke')?.toLowerCase() !== SERIES_COLOUR.toLowerCase()) continue;
+    const pairs = [...(attr('d') ?? '').matchAll(/(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)[ ,]+(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)/gi)];
+    if (pairs.length <= index) throw new Error(`the series path has ${pairs.length} vertices, wanted index ${index}`);
+    return [Number(pairs[index][1]), Number(pairs[index][2])];
+  }
+  throw new Error('no fill="none" path stroked with the first series colour in toSVG()');
+}
+
+/** WART-49 checks 2-4: hover, a spec update through framework state, and removing and re-adding the line element. */
+async function frameworkChecks(page: Page): Promise<void> {
+  const line = page.locator('#line');
+  const canvas = line.locator('canvas');
+  const hover = page.locator('#last-hover');
+  await expect(hover).toHaveText('-');
+
+  // Check 2: hover the 6th vertex; the framework's listener shows the original row, 5.
+  const svg = await page.evaluate(() => (document.querySelector('#line') as unknown as { chart: { toSVG(): string } }).chart.toSVG());
+  const [x, y] = vertexOf(svg, 5);
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + x, box.y + y);
+  await expect(hover).toHaveText('5');
+
+  // Check 3: a spec change through framework state relabels the canvas (P21).
+  await page.locator('#update-title').click();
+  await expect(canvas).toHaveAttribute('aria-label', 'Updated');
+
+  // Check 4: remove the line element (no error), add it back: a new chart that draws.
+  await page.locator('#toggle').click();
+  await expect(line).toHaveCount(0);
+  await page.locator('#toggle').click();
+  await expect(line.locator('canvas')).toHaveCount(1);
+  await expect
+    .poll(async () => hasNonWhitePixel(page, await line.locator('canvas').screenshot()), {
+      timeout: WINDOW_MS,
+      message: 'the re-added line chart stayed white',
+    })
+    .toBe(true);
 }
 
 if (url !== undefined && url !== '') {
@@ -96,6 +145,8 @@ if (url !== undefined && url !== '') {
       encoding: 'utf8',
     });
     expect(assert.status, `assert-exports ${flags.join(' ')}: ${assert.stderr}${assert.stdout}`).toBe(0);
+
+    if (FRAMEWORK_APPS.includes(app)) await frameworkChecks(page);
 
     // Check 1, evaluated last so a late error still counts.
     expect(problems, problems.join('\n')).toEqual([]);

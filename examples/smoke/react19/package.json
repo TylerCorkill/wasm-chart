@@ -1,0 +1,25 @@
+{
+  "name": "wasmchart-smoke-react19",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "smoke": {
+    "outDir": "dist"
+  },
+  "dependencies": {
+    "@wasmchart/canvas": "0.0.0",
+    "@wasmchart/vite-plugin": "0.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.2"
+  }
+}

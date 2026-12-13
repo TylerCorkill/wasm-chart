@@ -1,6 +1,6 @@
 # Smoke apps
 
-Tiny real apps built against freshly packed tarballs, so packaging bugs (missing files, a wrong `exports` map, wasm a bundler cannot find) show up before a publish. WART-48 ships `vite-vanilla`, `webpack-vanilla`, `esbuild-vanilla` and `html-cdn`; WART-49 (frameworks) and WART-50 (SSR frameworks) add apps to this folder and reuse everything below.
+Tiny real apps built against freshly packed tarballs, so packaging bugs (missing files, a wrong `exports` map, wasm a bundler cannot find) show up before a publish. WART-48 ships `vite-vanilla`, `webpack-vanilla`, `esbuild-vanilla` and `html-cdn`; WART-49 adds the framework apps (below); WART-50 (SSR frameworks) adds more to this folder and reuses everything here.
 
 ```sh
 pnpm build                       # once: the wasm and every package
@@ -35,3 +35,9 @@ The spec is only registered when `SMOKE_URL` is set, so ordinary `pnpm test:brow
 2. Exactly 2 `canvas` elements for `both`, 1 for `line`, each with a non-white pixel within 5 s.
 3. Every chart handle is defined and has a `backend` string (`canvas2d` for canvas; `webgpu` or `webgl2` for gpu), recorded as a `backend` annotation.
 4. Exactly one `application/wasm` response, checked with `packages/trim/bin/assert-exports.mjs`: with trim on, `line_build` present and `histogram_build` absent for `line`, both present for `both`; with trim off (and `html-cdn`), both present.
+
+## Framework apps (WART-49)
+
+`react19`, `react18`, `vue`, `svelte`, `svelte-prev` (Svelte 4 on Vite 5.4, the newest Vite its plugin supports), `angular` (22) and `angular-prev` (21). Each draws `<wasm-chart id="line">` (and `<wasm-chart id="hist">` when `./charts` exports `hasHist: true`) with the shared `spec.ts`, plus `#update-title`, `#toggle` and `#last-hover`; each README shows its setup line. They take the same `--pkg`, `--charts` and `--trim` flags. The Vite apps use `@wasmchart/vite-plugin`; the Angular apps list `./wasmchart.plugin.mjs` in `angular.json` (`@wasmchart/esbuild-plugin` plus a `./charts` alias; `src/charts.d.ts` types `./charts` for the type checker). Their `./charts` alias and `hasHist` work like the other apps' `./charts` switch.
+
+For these seven apps the spec also: hovers the 6th vertex of the line (found in `chart.toSVG()`) and expects `#last-hover` to read `5`; clicks `#update-title` and expects the canvas `aria-label` to read `Updated`; clicks `#toggle` twice and expects the line element to leave the DOM without a console error and to come back with a new, drawn chart.

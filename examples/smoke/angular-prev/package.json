@@ -1,0 +1,29 @@
+{
+  "name": "wasmchart-smoke-angular-prev",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "ng build"
+  },
+  "smoke": {
+    "outDir": "dist/app/browser"
+  },
+  "dependencies": {
+    "@angular/common": "21.2.27",
+    "@angular/compiler": "21.2.27",
+    "@angular/core": "21.2.27",
+    "@angular/platform-browser": "21.2.27",
+    "@wasmchart/canvas": "0.0.0",
+    "@wasmchart/esbuild-plugin": "0.0.0",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1"
+  },
+  "devDependencies": {
+    "@angular-builders/custom-esbuild": "21.1.0",
+    "@angular/build": "21.2.33",
+    "@angular/cli": "21.2.33",
+    "@angular/compiler-cli": "21.2.27",
+    "typescript": "5.9.3"
+  }
+}
