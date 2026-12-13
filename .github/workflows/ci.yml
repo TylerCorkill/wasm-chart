@@ -274,7 +274,7 @@ jobs:
             playwright-report/
             test-results/
 
-  # Smoke apps (WART-48): tiny real apps built against freshly packed tarballs. 26 combinations; only
+  # Smoke apps (WART-48): tiny real apps built against freshly packed tarballs. 82 combinations; only
   # `smoke-gate` is a required check. Each leg checks first whether anything relevant changed.
   smoke:
     name: smoke (${{ matrix.app }}, ${{ matrix.pkg }}, ${{ matrix.charts }}, trim ${{ matrix.trim }})
@@ -284,7 +284,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [vite-vanilla, webpack-vanilla, esbuild-vanilla]
+        app: [vite-vanilla, webpack-vanilla, esbuild-vanilla, react19, react18, vue, svelte, svelte-prev, angular, angular-prev]
         pkg: [canvas, gpu]
         charts: [both, line]
         trim: ['on', 'off']
@@ -324,7 +324,7 @@ jobs:
           path: packages/conformance/wasm
       - name: Check the downloaded layout
         if: steps.changes.outputs.run == 'true'
-        run: test -f packages/canvas/dist/canvas.wasm && test -f packages/gpu/dist/gpu.wasm && test -d packages/webpack-plugin/dist && test -d packages/cli/dist
+        run: test -f packages/canvas/dist/canvas.wasm && test -f packages/gpu/dist/gpu.wasm && test -d packages/webpack-plugin/dist && test -d packages/cli/dist && test -d packages/vite-plugin/dist && test -d packages/esbuild-plugin/dist
       # assert-exports.mjs imports the built @wasmchart/trim.
       - if: steps.changes.outputs.run == 'true'
         run: pnpm --filter @wasmchart/trim build
