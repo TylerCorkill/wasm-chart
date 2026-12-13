@@ -37,3 +37,4 @@ packages/esbuild-plugin/tests/fixtures/*/.angular/
 packages/webpack-plugin/tests/.out/
 packages/vite-plugin/tests/.out/
 packages/vite-plugin/tests/.tmp/
+.smoke/
