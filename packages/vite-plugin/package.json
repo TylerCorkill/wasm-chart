@@ -1,0 +1,30 @@
+{
+  "name": "@wasmchart/vite-plugin",
+  "version": "0.0.0",
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "description": "Vite plugin that removes the charts an app does not use from the wasm of @wasmchart/canvas and @wasmchart/gpu.",
+  "files": ["dist"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "engines": { "node": ">=24" },
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "pretest": "tsup",
+    "test": "pnpm -r --filter \"@wasmchart/vite-plugin-tests-*\" test"
+  },
+  "dependencies": {
+    "binaryen": "132.0.0"
+  },
+  "peerDependencies": {
+    "vite": "^7.0.0 || ^8.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@wasmchart/trim": "workspace:*",
+    "vite": "8.4.2"
+  }
+}
