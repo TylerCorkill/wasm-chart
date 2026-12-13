@@ -1,0 +1,28 @@
+{
+  "name": "wasmchart-smoke-next-turbopack",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "next build --turbopack && node smoke-trim.mjs"
+  },
+  "smoke": {
+    "start": "next start"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": []
+  },
+  "dependencies": {
+    "@wasmchart/canvas": "0.0.0",
+    "@wasmchart/cli": "0.0.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "wasmchart-smoke-nuxt",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build"
+  },
+  "smoke": {
+    "start": "node .output/server/index.mjs"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": []
+  },
+  "dependencies": {
+    "@wasmchart/canvas": "0.0.0",
+    "@wasmchart/vite-plugin": "0.0.0",
+    "nuxt": "4.7.1",
+    "vue": "3.5.47",
+    "vue-router": "5.6.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "6.0.3"
+  }
+}

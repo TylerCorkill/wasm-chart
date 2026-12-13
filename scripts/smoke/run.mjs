@@ -6,7 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkRewrite, copyApp, findTarball, hasPacks, parseArgs, withTarballs } from './lib.mjs';
 import { pack, packsDir, repoRoot } from './pack.mjs';
@@ -132,7 +132,9 @@ async function main() {
       });
     } else {
       serverLog = createWriteStream(join(workDir, 'server.log'));
-      server = spawn('sh', ['-c', settings.start], { cwd: workDir, env: { ...env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+      // The app's own binaries (`next`, `nuxt`) are on PATH, as in a package script.
+      const path = `${join(workDir, 'node_modules', '.bin')}${delimiter}${env.PATH ?? ''}`;
+      server = spawn('sh', ['-c', settings.start], { cwd: workDir, env: { ...env, PATH: path, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
       server.stdout.pipe(serverLog, { end: false });
       server.stderr.pipe(serverLog, { end: false });
     }
