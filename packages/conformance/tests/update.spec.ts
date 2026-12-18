@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // update, setData and destroy (WART-36) through the public API of each package, with the test
 // hook (X7) and the test wasm on the X15 fixture page. Run `pnpm build:wasm:test` first.

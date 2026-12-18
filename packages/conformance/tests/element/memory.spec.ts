@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures';
 
 // The element must not grow the wasm memory in steady state (WART-42): data updates, resizes and
 // hovers on one line chart of 10,000 points, then `el.remove()` frees the handle. Chromium with the

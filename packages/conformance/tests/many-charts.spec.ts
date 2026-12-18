@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // One GPU device per page and one WebGL2 context across charts (WART-26). Package `gpu` with
 // backend preference 'auto' (so the backend follows the Playwright project, T1), 30 charts on

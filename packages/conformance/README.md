@@ -41,3 +41,20 @@ On failure the spec writes `actual.png`, `expected.png` and `diff.png` (changed 
 ## Simulating a GPU loss
 
 `chart[Symbol.for('wasmchart.test')].loseDevice()` (`@wasmchart/gpu` only, test hook, not in the `.d.ts`) destroys the page's WebGPU device, or loses and restores the shared WebGL2 context; every chart redraws from its built scene and `whenRendered()` waits for that draw (`tests/gpu-loss.spec.ts`).
+
+## Browsers and projects
+
+The root `playwright.config.ts` has exactly four projects (T1); every spec runs in all of them unless it says otherwise. `chromium-webgpu`, `chromium-webgl2` and `webkit` are required `browser (<project>)` checks on main; `firefox` stays non-gating because the CI runners have no WebGL2 for it, so the gpu package cannot start there.
+
+| Project | Engine | `gpu` package backend | `toleranceMultiplier` |
+| ------- | ------ | --------------------- | --------------------- |
+| `chromium-webgpu` | Chromium, software WebGPU adapter | `webgpu` | 1 |
+| `chromium-webgl2` | Chromium, `--disable-features=WebGPU` (the no-WebGPU lane) | `webgl2` | 1 |
+| `firefox` | Firefox | whatever draws (`webgl2` where the runner has it) | 1 |
+| `webkit` | WebKit | whatever draws | 1 |
+
+The `canvas` package always draws with `canvas2d`. A project may set `metadata.toleranceMultiplier` (at most 2, commented in the config), which multiplies the per-case `maxDiffRatio` only. `tests/no-webgpu.spec.ts` runs only in `chromium-webgl2` and proves the WebGL2 path when WebGPU is really unavailable.
+
+Specs import `test` and `expect` from `tests/fixtures.ts`. Its automatic fixture records, for every test that creates a chart through the public API, a `backend` annotation (`canvas2d`, `webgpu` or `webgl2`) in the HTML report, or `backend-missing` when a chart never reported one. It waits at most 2 s per chart for the first frame and never fails a test. `createChart` feeds it through a symbol-keyed array on the page (`Symbol.for('wasmchart.testCharts')`), set only by the fixture.
+
+Every `browser (<project>)` job uploads `playwright-<project>` (HTML report and `test-results/`) on every run. Rust's `wasm-bindgen-test` runs in Chrome and Firefox (`wasm-bindgen-test (chrome|firefox)`). Safari, iOS Safari and previous versions are manual: `docs/release-checklist.md`.

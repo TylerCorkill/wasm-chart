@@ -21,21 +21,50 @@ function call(fn: () => void): void {
   }
 }
 
-function onLoadingDone(): void {
+// WebKit fires `loading` but never `loadingdone`, so each `loading` also waits for `document.fonts.ready`
+// and runs the callbacks from there when `loadingdone` did not (WART-51). `viaReady` makes the event
+// that may follow `ready` (Chrome, Firefox) a no-op, so one load cycle runs the callbacks once.
+let sawDone = false;
+let viaReady = false;
+
+function run(): void {
   for (const invalidate of [...instances]) call(invalidate);
   for (const sub of [...subscribers]) call(sub.cb);
+}
+
+function onLoadingDone(): void {
+  sawDone = true;
+  if (viaReady) {
+    viaReady = false;
+    return;
+  }
+  run();
+}
+
+function onLoading(): void {
+  sawDone = false;
+  viaReady = false;
+  const fonts = fontFaceSet();
+  if (!fonts) return;
+  void Promise.resolve(fonts.ready).then(() => {
+    if (sawDone) return;
+    viaReady = true;
+    run();
+  }, () => {});
 }
 
 function attach(): void {
   if (attachedTo) return;
   const fonts = fontFaceSet();
   if (!fonts) return;
+  fonts.addEventListener('loading', onLoading);
   fonts.addEventListener('loadingdone', onLoadingDone);
   attachedTo = fonts;
 }
 
 function detachIfIdle(): void {
   if (!attachedTo || subscribers.length > 0 || instances.length > 0) return;
+  attachedTo.removeEventListener('loading', onLoading);
   attachedTo.removeEventListener('loadingdone', onLoadingDone);
   attachedTo = undefined;
 }

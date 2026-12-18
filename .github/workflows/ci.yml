@@ -136,8 +136,9 @@ jobs:
         include:
           - { project: chromium-webgpu, engine: chromium, gating: true }
           - { project: chromium-webgl2, engine: chromium, gating: true }
+          # Non-gating: Firefox has no WebGL2 on the runners, so the gpu package cannot start (WART-51, X13).
           - { project: firefox, engine: firefox, gating: false }
-          - { project: webkit, engine: webkit, gating: false }
+          - { project: webkit, engine: webkit, gating: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-pnpm
@@ -161,7 +162,8 @@ jobs:
           key: playwright-${{ matrix.engine }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
       - run: pnpm test:browser --project=${{ matrix.project }}
-      - if: failure()
+      # Always uploaded (WART-51): the report shows each test's `backend` annotation.
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-${{ matrix.project }}
@@ -174,6 +176,34 @@ jobs:
           name: conformance-${{ matrix.project }}
           path: packages/conformance/test-results/
           if-no-files-found: ignore
+
+  # Rust's wasm-bindgen-test in real browsers (WART-51). Safari is covered by the WebKit Playwright lane
+  # and docs/release-checklist.md.
+  wasm-bindgen-test:
+    name: wasm-bindgen-test (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      WASM_PACK_VERSION: 0.15.1
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Read wasm-bindgen version from Cargo.lock
+        id: wbg
+        run: echo "version=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+      # wasm-pack uses a wasm-bindgen-cli on PATH when its version matches, instead of downloading its own.
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with:
+          tool: wasm-bindgen@${{ steps.wbg.outputs.version }}
+      - name: Install wasm-pack (pinned)
+        run: cargo install wasm-pack --version "$WASM_PACK_VERSION" --locked
+      - run: wasm-pack test --headless --${{ matrix.browser }} crates/wasmchart-wasm --features canvas,fixtures
 
   cli-turbopack:
     name: cli-turbopack

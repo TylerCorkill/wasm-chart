@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // GPU renderer (WART-24), package `gpu` with backend preference 'auto' (so the backend follows the
 // Playwright project, T1), through `fixture_render_gpu` of gpu.test.wasm on the X15 fixture page.
