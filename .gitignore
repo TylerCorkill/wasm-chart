@@ -38,3 +38,6 @@ packages/webpack-plugin/tests/.out/
 packages/vite-plugin/tests/.out/
 packages/vite-plugin/tests/.tmp/
 .smoke/
+docs-site/generated/
+docs-site/.vitepress/cache/
+docs-site/.vitepress/dist/

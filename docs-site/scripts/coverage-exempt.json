@@ -1,0 +1,3 @@
+{
+  "defineChart": "Builds a chart type from a Rust ChartKind's wasm build export; only the first-party charts (line, histogram) can use it, there is no way to add a chart type without changing the Rust engine (docs/adding-a-chart.md). Named on the package API page, no live example possible."
+}

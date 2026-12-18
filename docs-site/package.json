@@ -1,0 +1,31 @@
+{
+  "name": "docs-site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "scripts": {
+    "prebuild": "pnpm --filter @wasmchart/canvas --filter @wasmchart/gpu build",
+    "gen": "node scripts/gen-spec-reference.mjs",
+    "check:coverage": "node scripts/check-api-coverage.mjs",
+    "dev": "pnpm gen && vitepress dev",
+    "build": "pnpm gen && vitepress build",
+    "preview": "vitepress preview --port 4179",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@wasmchart/canvas": "workspace:*",
+    "@wasmchart/gpu": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4",
+    "@types/pngjs": "6.0.5",
+    "pngjs": "7.0.0",
+    "typescript": "6.0.3",
+    "vitepress": "1.6.4",
+    "vitest": "5.1.2",
+    "vue": "3.5.47"
+  }
+}
