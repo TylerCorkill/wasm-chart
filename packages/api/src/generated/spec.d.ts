@@ -24,14 +24,20 @@ export interface LineSpec extends CommonSpec {
     series: SeriesSpec[];
     /**
      * How points are joined.
+     *
+     * @default 'linear'
      */
     curve?: CurveKind;
     /**
      * Show the legend.
+     *
+     * @default true with 2 or more series, false with 1
      */
     legend?: boolean;
     /**
      * Draw point markers.
+     *
+     * @default false
      */
     markers?: boolean;
 }
@@ -46,6 +52,8 @@ export interface HistogramSpec extends CommonSpec {
     data: DataInput;
     /**
      * How to bin; the chart picks a default when omitted.
+     *
+     * @default `{ method: 'freedman-diaconis' }`, which falls back to Sturges' rule when the interquartile range is 0
      */
     bins?: BinsSpec;
     /**
@@ -68,10 +76,14 @@ export interface CommonSpec {
     title?: string;
     /**
      * Colour theme; light when omitted.
+     *
+     * @default 'light'
      */
     theme?: ThemeName;
     /**
      * Show the hover tooltip; on when omitted.
+     *
+     * @default true
      */
     tooltip?: boolean;
     /**
@@ -90,6 +102,8 @@ export interface AxisSpec {
     field?: string;
     /**
      * The scale; omitted means the chart's default.
+     *
+     * @default linear; a line chart's x axis is time when every x column holds Dates
      */
     scale?: ScaleKind;
     /**
@@ -98,18 +112,26 @@ export interface AxisSpec {
     label?: string;
     /**
      * Include zero in the domain.
+     *
+     * @default false
      */
     zero?: boolean;
     /**
      * Format and tick time in UTC instead of local time (only with a time scale).
+     *
+     * @default false
      */
     utc?: boolean;
     /**
      * Draw gridlines.
+     *
+     * @default true on the y axis, false on the x axis
      */
     grid?: boolean;
     /**
      * Histogram normalisation (histogram y axis only).
+     *
+     * @default 'count'
      */
     normalize?: Normalize;
 }
@@ -132,10 +154,14 @@ export interface SeriesSpec {
     data: DataInput;
     /**
      * Colour override: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+     *
+     * @default the next colour of the theme palette
      */
     color?: string;
     /**
      * Override of the chart's `markers` for this series.
+     *
+     * @default the chart's `markers`
      */
     markers?: boolean;
 }

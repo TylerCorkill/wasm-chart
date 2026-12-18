@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
+// #region import
 import wasmchart from '@wasmchart/esbuild-plugin';
+// #endregion import
 
 // SMOKE_CHARTS picks the chart file behind `./charts`; SMOKE_TRIM turns the trimming plugin on or off.
 const charts = process.env.SMOKE_CHARTS === 'line' ? 'charts-line.ts' : 'charts-both.ts';
@@ -12,4 +14,6 @@ const chartSwitch = {
   },
 };
 
+// #region plugin
 export default [chartSwitch, wasmchart({ enabled: process.env.SMOKE_TRIM !== 'off' })];
+// #endregion plugin

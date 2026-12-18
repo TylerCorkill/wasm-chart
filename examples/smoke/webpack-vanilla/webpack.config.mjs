@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+// #region import
 import WasmchartPlugin from '@wasmchart/webpack-plugin';
+// #endregion import
 
 const dir = dirname(fileURLToPath(import.meta.url));
 // SMOKE_CHARTS picks the chart file behind `./charts`; SMOKE_TRIM turns the plugin on or off.
@@ -16,7 +18,9 @@ export default {
   module: { rules: [{ test: /\.ts$/, loader: 'ts-loader', options: { transpileOnly: true } }] },
   performance: false,
   plugins: [
+    // #region plugin
     new WasmchartPlugin({ enabled: process.env.SMOKE_TRIM !== 'off' }),
+    // #endregion plugin
     {
       // Copies index.html to the output.
       apply(compiler) {

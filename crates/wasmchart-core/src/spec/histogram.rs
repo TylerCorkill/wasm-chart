@@ -128,6 +128,8 @@ pub struct HistogramSpec {
     #[cfg_attr(feature = "ts", tsify(type = "DataInput"))]
     pub data: DataSlot,
     /// How to bin; the chart picks a default when omitted.
+    ///
+    /// @default `{ method: 'freedman-diaconis' }`, which falls back to Sturges' rule when the interquartile range is 0
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub bins: Option<BinsSpec>,
     /// The x axis (linear only).

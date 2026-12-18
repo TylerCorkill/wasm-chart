@@ -2,7 +2,9 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+// #region import
 import wasmchart from '@wasmchart/esbuild-plugin';
+// #endregion import
 
 const dir = dirname(fileURLToPath(import.meta.url));
 // SMOKE_CHARTS picks the chart file behind `./charts`; SMOKE_TRIM turns the plugin on or off.
@@ -24,7 +26,9 @@ await build({
   minify: true,
   outdir: 'dist',
   logLevel: 'info',
+  // #region plugin
   plugins: [pickCharts, wasmchart({ enabled: process.env.SMOKE_TRIM !== 'off' })],
+  // #endregion plugin
 });
 mkdirSync(join(dir, 'dist'), { recursive: true });
 copyFileSync(join(dir, 'index.html'), join(dir, 'dist', 'index.html'));

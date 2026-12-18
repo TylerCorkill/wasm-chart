@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
+    "types": ["node", "vite/client"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": [".vitepress/**/*.ts", "examples/**/*.ts", "tests/**/*.ts", "scripts/**/*.mjs", "*.ts"],
+  "exclude": [".vitepress/dist", ".vitepress/cache", "node_modules"]
+}

@@ -10,6 +10,7 @@ Supported Next.js: the current major only (16.x, tested with Turbopack, `next bu
 npm install --save-dev @wasmchart/cli
 ```
 
+<!-- #region setup -->
 ```jsonc
 // package.json of the Next.js app
 {
@@ -19,6 +20,7 @@ npm install --save-dev @wasmchart/cli
   }
 }
 ```
+<!-- #endregion setup -->
 
 Run it after **every** `next build`, on a fresh build output. A rebuild over a rewritten `.next` brings the original names back, and the trim must not be skipped for one of two variants deployed under the same CDN prefix.
 
