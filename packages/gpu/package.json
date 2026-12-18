@@ -3,8 +3,11 @@
   "version": "0.0.0",
   "type": "module",
   "license": "MIT OR Apache-2.0",
-  "homepage": "https://tylercorkill.github.io/Wasm-chart/",
-  "files": ["dist", "auto.js"],
+  "homepage": "https://tylercorkill.github.io/wasm-chart/",
+  "repository": { "type": "git", "url": "git+https://github.com/TylerCorkill/wasm-chart.git", "directory": "packages/gpu" },
+  "keywords": ["chart", "charts", "wasm", "webassembly", "data-visualization", "webgpu", "webgl"],
+  "publishConfig": { "access": "public" },
+  "files": ["dist", "auto.js", "README.md", "LICENSE-MIT", "LICENSE-APACHE"],
   "sideEffects": ["./dist/element.js", "./dist/auto.js"],
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
