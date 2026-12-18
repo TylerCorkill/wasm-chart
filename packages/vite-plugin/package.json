@@ -3,8 +3,11 @@
   "version": "0.0.0",
   "type": "module",
   "license": "MIT OR Apache-2.0",
+  "homepage": "https://tylercorkill.github.io/wasm-chart/",
+  "repository": { "type": "git", "url": "git+https://github.com/TylerCorkill/wasm-chart.git", "directory": "packages/vite-plugin" },
+  "keywords": ["chart", "charts", "wasm", "webassembly", "data-visualization", "vite"],
   "description": "Vite plugin that removes the charts an app does not use from the wasm of @wasmchart/canvas and @wasmchart/gpu.",
-  "files": ["dist"],
+  "files": ["dist", "README.md", "LICENSE-MIT", "LICENSE-APACHE"],
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
   },

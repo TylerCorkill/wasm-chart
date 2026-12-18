@@ -1,0 +1,95 @@
+name: release
+
+# The release pipeline (WART-54, D18). It never publishes: the dry run lists what would go out, and the
+# changesets action only opens or updates the "Version Packages" pull request. Merging that pull request
+# is a release decision that is held. Not a required check.
+on:
+  pull_request:
+    paths:
+      - 'packages/**'
+      - '.changeset/**'
+      - 'scripts/release/**'
+      - '.github/workflows/release.yml'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TZ: UTC
+
+jobs:
+  dry-run:
+    name: release / dry run
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The same build steps as ci.yml's `build` job (WART-10).
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Read wasm-bindgen version from Cargo.lock
+        id: wbg
+        run: echo "version=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with:
+          tool: wasm-bindgen@${{ steps.wbg.outputs.version }}
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm build
+      - name: Dry-run publish of the six packages at 0.1.0 (nothing is published)
+        run: node scripts/release/dry-run.mjs | tee dry-run.txt
+      - name: The dry run changed no version in the working tree
+        run: git diff --exit-code
+      - name: Dry-run result in the job summary
+        run: |
+          {
+            echo '### Dry-run publish (nothing was published)'
+            echo '```'
+            cat dry-run.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: npm name availability (reported, never gating)
+        run: node scripts/release/check-names.mjs
+      - name: Name check, workflow and metadata tests
+        run: pnpm vitest run scripts/release/check-names.test.mjs scripts/release/workflows.test.mjs
+      - name: Tarball contents
+        run: pnpm vitest run --config vitest.release.config.ts
+
+  version-pr:
+    name: release / version PR
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Read wasm-bindgen version from Cargo.lock
+        id: wbg
+        run: echo "version=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with:
+          tool: wasm-bindgen@${{ steps.wbg.outputs.version }}
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm build
+      # With changesets pending this opens or updates the "Version Packages" PR and runs no publish script.
+      # With none pending it runs the dry-run script, which only reports. No tags, no GitHub releases.
+      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          version-script: pnpm changeset version
+          publish-script: node scripts/release/dry-run.mjs
+          create-github-releases: false
+          push-git-tags: false

@@ -3,9 +3,12 @@
   "version": "0.0.0",
   "type": "module",
   "license": "MIT OR Apache-2.0",
+  "homepage": "https://tylercorkill.github.io/wasm-chart/",
+  "repository": { "type": "git", "url": "git+https://github.com/TylerCorkill/wasm-chart.git", "directory": "packages/cli" },
+  "keywords": ["chart", "charts", "wasm", "webassembly", "data-visualization", "cli", "turbopack"],
   "description": "wasmchart trim: removes the unused charts from the wasm of a Next.js Turbopack build.",
   "bin": { "wasmchart": "./dist/cli.js" },
-  "files": ["dist"],
+  "files": ["dist", "README.md", "LICENSE-MIT", "LICENSE-APACHE"],
   "engines": { "node": ">=24" },
   "publishConfig": { "access": "public" },
   "scripts": {
