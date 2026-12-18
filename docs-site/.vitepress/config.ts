@@ -5,13 +5,13 @@ import { defineConfig } from 'vitepress';
 
 const srcDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// The docs site (WART-53, D19): served from GitHub Pages under /Wasm-chart/. Default theme, local
+// The docs site (WART-53, D19): served from GitHub Pages under /wasm-chart/. Default theme, local
 // search, no logo.
 export default defineConfig({
   title: 'wasm-chart',
   description: 'Charts for the web, drawn by a Rust engine compiled to WebAssembly.',
   lang: 'en-US',
-  base: '/Wasm-chart/',
+  base: '/wasm-chart/',
   cleanUrls: true,
   // The generated spec reference lives outside the committed sources and is served at the root.
   rewrites: { 'generated/spec-reference.md': 'spec-reference.md' },
