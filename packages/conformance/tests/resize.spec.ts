@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { DEFAULT_MAX_DIFF_RATIO, DEFAULT_THRESHOLD } from './load-cases';
@@ -283,13 +283,15 @@ for (const pkg of PACKAGES) {
         await window.t.frames(3);
       });
       expect(d0).toEqual({ parse: 0, ingest: 0, transform: 0, layout: 0, marks: 0, render: 0 });
-      expect(await page.evaluate(() => window.logged)).toEqual([]);
+      // The CI runner's software WebGPU can destroy the device at any moment (WART-25); that log is not a resize error.
+      expect(await page.evaluate(() => window.logged.filter((l) => !/gpu frame skipped|device was lost|device lost/i.test(l)))).toEqual([]);
       const d = await delta(page, async () => {
         window.el.style.cssText = 'width:300px;height:200px';
         await window.t.frames(3);
       });
       expect(d.layout).toBe(1);
-      expect(await page.evaluate(() => window.logged)).toEqual([]);
+      // The CI runner's software WebGPU can destroy the device at any moment (WART-25); that log is not a resize error.
+      expect(await page.evaluate(() => window.logged.filter((l) => !/gpu frame skipped|device was lost|device lost/i.test(l)))).toEqual([]);
       const png = await canvasPng(page);
       if (png !== null) {
         let found = false;

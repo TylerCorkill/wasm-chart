@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../fixtures';
 import { screenshotCentrePixel } from '../../../../tests/browser/helpers/pixels';
 
 // The `<wasm-chart>` element (WART-42) through each package's `/element` entry, imported from

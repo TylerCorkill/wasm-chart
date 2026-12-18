@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // hover, leave and click events and the default tooltip (WART-38) through the public API of each
 // package, on the X15 fixture page with the test wasm. Run `pnpm build:wasm:test` first.

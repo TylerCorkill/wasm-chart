@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { expect, test, type ConsoleMessage, type Page } from './fixtures';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { trimWasm } from '../../trim/src/index';

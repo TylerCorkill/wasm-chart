@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // Canvas2D renderer (WART-22), package `canvas` only, through `fixture_render_canvas2d` of
 // canvas.test.wasm on the X15 fixture page. Run `pnpm build:wasm:test` first.

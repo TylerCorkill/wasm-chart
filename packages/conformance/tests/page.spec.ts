@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { centrePixel, readPixel } from '../../../tests/browser/helpers/pixels';
 
 const PAGE = 'http://localhost:4174/';

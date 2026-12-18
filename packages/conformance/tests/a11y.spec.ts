@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // Accessible names (WART-41, P21) and axe through the public API of each package, on the
 // test page `tests/pages/a11y.html` served by the X15 fixture server. Run `pnpm build:wasm:test`

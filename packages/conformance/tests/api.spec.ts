@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // toSVG, backend, isSupported and init (WART-39) through the public API of each package, with the
 // test wasm on the X15 fixture page. Run `pnpm build:wasm:test` first. FIXTURE_PAGE points the

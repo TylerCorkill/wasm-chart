@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { PNG } from 'pngjs';
 import { loadCases, repoRoot, sceneJson } from './load-cases';
 

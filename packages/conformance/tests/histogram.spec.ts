@@ -1,4 +1,4 @@
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { expect, test, type ConsoleMessage, type Page } from './fixtures';
 import { PNG } from 'pngjs';
 
 // The histogram chart (WART-34) through the public API of each package: `register(histogram)` then
