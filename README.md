@@ -2,7 +2,7 @@
 
 Charts for the web, rendered by a Rust engine compiled to WebAssembly. Two npm packages share one API: `@wasmchart/canvas` (Canvas2D) and `@wasmchart/gpu` (WebGPU, WebGL2 fallback).
 
-Documentation, with live examples: <https://tylercorkill.github.io/Wasm-chart/>.
+Documentation, with live examples: <https://tylercorkill.github.io/wasm-chart/>.
 
 ## Building
 
