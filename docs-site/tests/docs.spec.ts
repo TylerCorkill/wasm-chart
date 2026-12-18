@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 
-const BASE = 'http://localhost:4179/Wasm-chart';
+const BASE = 'http://localhost:4179/wasm-chart';
 const DIST = fileURLToPath(new URL('../.vitepress/dist/', import.meta.url));
 const WARNINGS = fileURLToPath(new URL('../../docs/warnings.md', import.meta.url));
 

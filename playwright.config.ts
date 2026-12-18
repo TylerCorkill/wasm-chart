@@ -53,7 +53,7 @@ export default defineConfig({
     {
       // The already-built docs site (WART-53); `pnpm --filter docs-site build` first.
       command: 'pnpm --filter docs-site preview',
-      url: 'http://localhost:4179/Wasm-chart/',
+      url: 'http://localhost:4179/wasm-chart/',
       reuseExistingServer: !process.env.CI,
     },
   ] : [
