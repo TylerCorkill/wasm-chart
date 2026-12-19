@@ -99,7 +99,8 @@ beforeAll(() => {
     const dest = join(work, pkg);
     mkdirSync(dest, { recursive: true });
     run('pnpm', ['--filter', `@wasmchart/${pkg}`, 'pack', '--pack-destination', dest]);
-    run('tar', ['-xzf', join(dest, `wasmchart-${pkg}-0.0.0.tgz`), '-C', dest]);
+    const { version } = JSON.parse(readFileSync(join(ROOT, 'packages', pkg, 'package.json'), 'utf8')) as { version: string };
+    run('tar', ['-xzf', join(dest, `wasmchart-${pkg}-${version}.tgz`), '-C', dest]);
     unpacked[pkg] = join(dest, 'package');
   }
 }, 300_000);

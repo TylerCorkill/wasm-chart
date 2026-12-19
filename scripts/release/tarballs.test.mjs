@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PACKAGES, RELEASE_VERSION, changesetVersion, makeThrowawayCopy, missingDists, removeCopy, repoRoot, run } from './lib.mjs';
+import { PACKAGES, RELEASE_VERSION, changesetVersion, makeThrowawayCopy, missingDists, pendingChangesets, removeCopy, repoRoot, run } from './lib.mjs';
 
 const WASM = { canvas: 'dist/canvas.wasm', gpu: 'dist/gpu.wasm' };
 let copy;
@@ -15,7 +15,8 @@ const extracted = {};
 beforeAll(async () => {
   if (missingDists().length) await run('pnpm', ['build'], { cwd: repoRoot });
   copy = await makeThrowawayCopy();
-  await changesetVersion(copy);
+  // On the Version Packages PR the changesets are already applied, and `changeset version` exits 1 with none.
+  if ((await pendingChangesets(copy)).length) await changesetVersion(copy);
   work = await mkdtemp(join(tmpdir(), 'wasmchart-tarballs-'));
   for (const p of PACKAGES) {
     const out = join(work, 'tgz', p.dir);
