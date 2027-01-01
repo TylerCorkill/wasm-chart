@@ -100,7 +100,7 @@ Native `cargo test` only. The negative check for the deps script is done by hand
 Choose the simplest option that meets the acceptance criteria and explain it in the PR description. Stop only if an acceptance criterion cannot be met at all; then leave the ticket blocked with a written note and move on. (repo: docs/decisions.md D12)
 
 ## Notes
-- Plan: `docs/architecture-plan.html`, section "Workspace" (folder tree, core has no web-sys/wasm-bindgen).
+- Architecture plan, section "Workspace" (folder tree, core has no web-sys/wasm-bindgen).
 
 ## Grooming log
 

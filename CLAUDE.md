@@ -1,6 +1,6 @@
 # wasm-chart
 
-Architecture plan: `docs/architecture-plan.html`.
+Architecture and project decisions: `docs/decisions.md`. Where a ticket cites "the architecture plan", it means the original plan, which is kept outside the repo.
 
 ## Tickets
 

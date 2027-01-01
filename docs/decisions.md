@@ -2,7 +2,7 @@
 
 Decisions the project owner has made that apply across tickets. Tickets cite this file instead of repeating them; a ticket's own *Decisions* section covers anything specific to it. When a decision here changes, every ticket that depends on it is re-groomed.
 
-The architecture plan is `docs/architecture-plan.html` (draft 6). Where this file and the plan disagree, this file wins.
+"The plan" here is the original architecture plan, which is kept outside the repo. Where this file and the plan disagree, this file wins.
 
 ## Settled (owner, 2026-12-11)
 

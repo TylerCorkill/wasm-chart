@@ -107,7 +107,7 @@ Native `cargo test` with insta SVG snapshots (WART-21 harness).
 - [ ] PR opened from the Linear branch (`gitBranchName`) and squash-merged once all required checks are green (D16)
 
 ## Decisions
-- Q: Does the core decide what charts look like? → A: Yes; tokens live in `wasmchart-core`. (repo: docs/architecture-plan.html, `theme/` folder)
+- Q: Does the core decide what charts look like? → A: Yes; tokens live in `wasmchart-core`. (architecture plan, `theme/` folder)
 - Q: Default preset and selection? → A: `light` when `theme` is omitted (not `prefers-color-scheme`, for deterministic output); `theme: 'light' | 'dark'`; no per-token overrides in 0.1. (repo: docs/decisions.md P6)
 - Q: Token values? → A: Font stack, sizes/weights, both presets' colours, 2/1/1 px strokes with solid grid, 8 px base unit, 16 px outer padding. (repo: docs/decisions.md P7)
 - Q: Palette? → A: Okabe–Ito without black, same in dark mode; cycles; `series[i].color` overrides (WART-31). (repo: docs/decisions.md P8)

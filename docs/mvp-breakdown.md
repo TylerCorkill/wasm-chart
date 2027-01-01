@@ -1,6 +1,6 @@
 # MVP 0.1 ticket breakdown
 
-The MVP (milestones M0–M5 of `docs/architecture-plan.html`) split into PR-sized tickets. Proposed by the plan's author (the Architecture session) on 2026-12-11 and adopted with the owner decisions in `docs/decisions.md`.
+The MVP (milestones M0–M5 of the architecture plan) split into PR-sized tickets. Proposed by the plan's author (the Architecture session) on 2026-12-11 and adopted with the owner decisions in `docs/decisions.md`.
 
 Linear project: [MVP 0.1](https://linear.app/theboiler/project/mvp-01-3818c3aa47dd). Each ticket's full text is in `docs/tickets/<ID>-*.md`; this file is only the map. If the two disagree, the ticket file wins.
 
