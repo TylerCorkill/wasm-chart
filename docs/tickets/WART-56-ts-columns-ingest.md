@@ -130,7 +130,7 @@ TS unit tests in `packages/api/tests/data/columns.test.ts` (root Vitest, X12). B
 - [ ] PR opened from the Linear branch (`gitBranchName`) and squash-merged once all required checks are green (D16)
 
 ## Decisions
-- Q: How do row objects cross into wasm? → A: Converted to columns in TS; numbers cross as Float64Array with one copy. (repo: docs/architecture-plan.html, "Data boundary")
+- Q: How do row objects cross into wasm? → A: Converted to columns in TS; numbers cross as Float64Array with one copy. (architecture plan, "Data boundary")
 - Q: How is ingest split? → A: WART-11 Rust half; this ticket the TS half (rows → columns, typed-array pass-through, mismatched-length error with path). (repo: docs/decisions.md A3)
 - Q: Same API in both packages? → A: Yes; one TS source in `packages/api`. (repo: docs/decisions.md D2)
 - Q: Server-safe import? → A: Yes. (repo: docs/decisions.md D10)

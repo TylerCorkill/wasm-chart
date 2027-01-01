@@ -75,7 +75,7 @@ Playwright spec `packages/conformance/tests/many-charts.spec.ts` on the X15 fixt
 - [ ] PR opened from the Linear branch (`gitBranchName`) and squash-merged once all required checks are green (D16)
 
 ## Decisions
-- Q: Share device/context? → A: WebGPU charts share one device with their own canvas contexts; WebGL2 charts share one offscreen context and hand frames over with `transferToImageBitmap`. (repo: docs/architecture-plan.html, "Many charts per page")
+- Q: Share device/context? → A: WebGPU charts share one device with their own canvas contexts; WebGL2 charts share one offscreen context and hand frames over with `transferToImageBitmap`. (architecture plan, "Many charts per page")
 - Q: GPU library? → A: wgpu; re-groom if dropped after WART-7. (repo: docs/decisions.md D11)
 - Q: OffscreenCanvas available? → A: Required in the browser baseline. (repo: docs/decisions.md D5)
 - Q: Lifetime of shared GPU state? → A: Page lifetime, like the wasm instance. (repo: docs/decisions.md D9)

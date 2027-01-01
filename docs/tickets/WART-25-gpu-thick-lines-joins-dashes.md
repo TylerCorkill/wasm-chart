@@ -79,7 +79,7 @@ Conformance suite from WART-27 (specs under `packages/conformance/tests/`), run 
 
 ## Decisions
 - Q: GPU library? → A: wgpu; re-groom if the owner drops it after the WART-7 spike. (repo: docs/decisions.md D11)
-- Q: How are thick lines drawn? → A: Instanced quads in a shader, 4× MSAA, axes snapped to device pixels. (repo: docs/architecture-plan.html, "Lines")
+- Q: How are thick lines drawn? → A: Instanced quads in a shader, 4× MSAA, axes snapped to device pixels. (architecture plan, "Lines")
 - Q: Miter limit? → A: 4.0 in every renderer. (author, WART-16)
 - Q: Series line width used in cases? → A: 2 px series strokes and 1 px axes/grid are the theme values; cases also cover 1, 3 and 8 px to exercise joins. (repo: docs/decisions.md P7)
 - Q: Merging? → A: Squash-merge on green from the Linear branch. (repo: docs/decisions.md D16)

@@ -127,7 +127,7 @@ Native `cargo test`; Vitest for the generator golden check. The criterion bench 
 - Q: How are speed criteria checked? → A: Measured on a Mac by a committed script, numbers committed in `docs/perf/` (D17). No wall-clock assertion in `cargo test`, and no CI guard: budgets and CI baselines live only in `budgets.json` (WART-52), which has no hit-test key. (repo: docs/decisions.md D17/X5)
 - Q: Curves? → A: Flattened to polylines in the core; WART-30 extends `flatten`; no `CubicTo`. (repo: docs/decisions.md X6)
 - Q: Random test data? → A: The shared mulberry32 generator, seed 42, in Rust and TS with identical output; created here. (repo: docs/decisions.md X11)
-- Q: Does hover read back from the GPU? → A: No; the CPU index answers it. (repo: docs/architecture-plan.html, "GPU rendering")
+- Q: Does hover read back from the GPU? → A: No; the CPU index answers it. (architecture plan, "GPU rendering")
 - Q: Coordinate space? → A: CSS px, top-left origin, y down; DPR applied only in renderers. (author)
 - Q: Spatial index? → A: In-crate static packed R-tree (Flatbush), no dependency. (author)
 - Q: Miter limit? → A: 4.0, identical in SVG, Canvas2D and GPU. (author)

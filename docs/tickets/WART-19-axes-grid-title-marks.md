@@ -104,7 +104,7 @@ Native `cargo test` with the insta SVG harness from WART-21; conformance suite (
 - Q: Gridline defaults? → A: Horizontal (y) on, vertical (x) off; `x.grid` and `y.grid` override. (repo: docs/decisions.md P5)
 - Q: Title alignment? → A: Left-aligned over the plot rect. (repo: docs/decisions.md P3)
 - Q: Relationship to the hand-written fixture? → A: The generated empty-chart scene must match `tests/fixtures/empty-axes.scene.json`, or replace it in the same PR. (repo: docs/decisions.md A2)
-- Q: Where do label positions go? → A: Text marks in the scene; raster backends place them via the DOM label layer. (repo: docs/architecture-plan.html, "Text")
+- Q: Where do label positions go? → A: Text marks in the scene; raster backends place them via the DOM label layer. (architecture plan, "Text")
 - Q: Tick density rule? → A: `max(2, floor(len / min_spacing))`, min spacing from theme tokens (WART-20). (author)
 - Q: Merging? → A: Squash-merge on green from the Linear branch. (repo: docs/decisions.md D16)
 - Q: Is depends-on complete? → A: It lists every ticket whose deliverable this one uses. (repo: docs/decisions.md T2)

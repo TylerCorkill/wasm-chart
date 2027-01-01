@@ -111,7 +111,7 @@ Native `cargo test`, insta snapshots in `crates/wasmchart-core/src/layout/snapsh
 
 ## Decisions
 - Q: Rust core? → A: Yes. (repo: docs/decisions.md D1)
-- Q: Does resize re-run transforms? → A: No; resize re-enters at stage 6. Layout depends on data only through tick labels. (repo: docs/architecture-plan.html, "Pipeline")
+- Q: Does resize re-run transforms? → A: No; resize re-enters at stage 6. Layout depends on data only through tick labels. (architecture plan, "Pipeline")
 - Q: Title alignment? → A: Left-aligned over the plot rect. (repo: docs/decisions.md P3)
 - Q: Legend placement? → A: Above the plot, left-aligned, wrapping to more rows when entries don't fit. (repo: docs/decisions.md P4)
 - Q: When is a legend shown? → A: 2+ series, or `legend: boolean` overrides; decided by WART-31, which passes `legend: Some/None` here. (repo: docs/decisions.md P4)

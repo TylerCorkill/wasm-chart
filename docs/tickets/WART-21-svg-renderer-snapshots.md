@@ -93,9 +93,9 @@ Native `cargo test` with insta. Snapshots committed under `tests/snapshots/`. Th
 - [ ] PR opened from the Linear branch (`gitBranchName`) and squash-merged once all required checks are green (D16)
 
 ## Decisions
-- Q: Is SVG in both packages? → A: Yes, for export; same scene. (repo: docs/architecture-plan.html, "Two SDKs")
+- Q: Is SVG in both packages? → A: Yes, for export; same scene. (architecture plan, "Two SDKs")
 - Q: Server-side SVG? → A: Not in the MVP. (repo: docs/decisions.md D10)
-- Q: Where do snapshots live? → A: `tests/snapshots/` at the repo root. (repo: docs/architecture-plan.html, workspace tree)
+- Q: Where do snapshots live? → A: `tests/snapshots/` at the repo root. (architecture plan, workspace tree)
 - Q: Snapshot tool? → A: insta. (repo: docs/mvp-breakdown.md WART-21, plan "Testing layers")
 - Q: How is a Point drawn? → A: As an SVG `<circle>`. (repo: docs/decisions.md A1)
 - Q: What scene is snapshotted? → A: WART-16's committed fixtures. (repo: docs/decisions.md A2)

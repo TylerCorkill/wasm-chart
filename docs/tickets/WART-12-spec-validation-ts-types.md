@@ -155,7 +155,7 @@ Native table-driven tests in `crates/wasmchart-core/src/spec/tests.rs`; type tes
 - [ ] PR opened from the Linear branch (`gitBranchName`) and squash-merged once all required checks are green (D16)
 
 ## Decisions
-- Q: Where do TS types come from? → A: Rust spec structs via tsify; one source of truth. (repo: docs/architecture-plan.html, "Type source")
+- Q: Where do TS types come from? → A: Rust spec structs via tsify; one source of truth. (architecture plan, "Type source")
 - Q: Does the core crate stay free of wasm-bindgen? → A: Yes; tsify sits behind an off-by-default `ts` feature. (repo: docs/decisions.md D1 / author)
 - Q: Package names? → A: `@wasmchart/canvas`, `@wasmchart/gpu`. (repo: docs/decisions.md D3)
 - Q: Time scale `utc` option? → A: `x: { scale: 'time', utc: true }`; local by default. (repo: docs/decisions.md D6)

@@ -105,7 +105,7 @@ Playwright spec `packages/conformance/tests/canvas2d.spec.ts` on the X15 fixture
 - Q: How is a Point drawn? → A: Canvas2D `arc`, never tessellated. (repo: docs/decisions.md A1)
 - Q: Browsers? → A: Baseline D5; CI runs Playwright Chromium, Firefox, WebKit on every PR. (repo: docs/decisions.md D5/D20)
 - Q: Expose a low-level render function? → A: No; fixture exports exist only in non-published builds. (repo: docs/decisions.md D13)
-- Q: Who draws text? → A: The DOM label layer. (repo: docs/architecture-plan.html, "Text")
+- Q: Who draws text? → A: The DOM label layer. (architecture plan, "Text")
 - Q: Non-integer DPR? → A: Backing = round(css·dpr); lines snapped with `snap_line`. (author)
 - Q: Merging? → A: Squash-merge on green from the Linear branch. (repo: docs/decisions.md D16)
 - Q: Where do browser specs live and which projects run them? → A: One root `playwright.config.ts` (WART-10) with exactly four projects; specs under `packages/*/tests/**/*.spec.ts`, `examples/**/tests/**/*.spec.ts` or `tests/browser/**`; no ticket adds projects; specs parametrise over package; the gpu package uses `backend: 'auto'` so the backend follows the project. (repo: docs/decisions.md T1)

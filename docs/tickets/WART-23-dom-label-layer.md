@@ -88,7 +88,7 @@ Playwright spec `packages/api/tests/browser/labels.spec.ts`, run in the four roo
 - [ ] PR opened from the Linear branch (`gitBranchName`) and squash-merged once all required checks are green (D16)
 
 ## Decisions
-- Q: Why DOM text instead of canvas/GPU text? → A: Crisp, accessible, styleable, no glyph atlas; ~100 labels per chart. (repo: docs/architecture-plan.html, "Text")
+- Q: Why DOM text instead of canvas/GPU text? → A: Crisp, accessible, styleable, no glyph atlas; ~100 labels per chart. (architecture plan, "Text")
 - Q: Shared by both packages? → A: Yes, one TS source in `packages/api`. (repo: docs/decisions.md D2)
 - Q: Server-safe import? → A: Yes. (repo: docs/decisions.md D10)
 - Q: Browsers? → A: Playwright Chromium, Firefox, WebKit on every PR. (repo: docs/decisions.md D20)

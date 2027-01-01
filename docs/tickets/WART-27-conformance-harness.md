@@ -87,7 +87,7 @@ Playwright specs in `packages/conformance/tests/`, run in the four root Playwrig
 - [ ] PR opened from the Linear branch (`gitBranchName`) and squash-merged once all required checks are green (D16)
 
 ## Decisions
-- Q: What is compared? → A: Each backend's render with the same SVG snapshot within a pixel tolerance; a difference fails the build. (repo: docs/architecture-plan.html, "Testing layers")
+- Q: What is compared? → A: Each backend's render with the same SVG snapshot within a pixel tolerance; a difference fails the build. (architecture plan, "Testing layers")
 - Q: Which scene for the first case? → A: WART-16's hand-written `tests/fixtures/empty-axes.scene.json`; so this depends on WART-16, not WART-19. (repo: docs/decisions.md A2)
 - Q: How is WebGL2 forced? → A: By the `chromium-webgl2` project (WebGPU really unavailable); the gpu package runs with `backend: 'auto'`. (repo: docs/decisions.md T1)
 - Q: Which browsers? → A: Playwright Chromium, Firefox, WebKit on every PR; real Safari/iOS and previous versions via the manual release checklist. (repo: docs/decisions.md D20)
